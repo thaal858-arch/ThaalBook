@@ -624,7 +624,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
             pw.Text('Outlet: ' + _branch.text.trim() + '     Date: ' + _dateKey, style: const pw.TextStyle(color: PdfColors.white, fontSize: 9)),
           ])),
         pw.SizedBox(height: 16),
-        pw.Row(children: [amountCard('GROSS SALES', _grossValue), pw.SizedBox(width: 8), amountCard('NET SALES', _net), pw.SizedBox(width: 8), amountCard('DIGITAL COLLECTION', _digital)]),
+        pw.Row(children: [amountCard('GROSS SALES', v(_gross)), pw.SizedBox(width: 8), amountCard('NET SALES', _net), pw.SizedBox(width: 8), amountCard('DIGITAL COLLECTION', _digital)]),
         pw.SizedBox(height: 17), sectionTitle('SALES SUMMARY'), pw.SizedBox(height: 5),
         dataTable([['Description', 'Amount'], ['Gross Sales', money(_grossValue)], ['Adjusted Bill', money(_adjusted)], ['Net Sales', money(_net)]]),
         pw.SizedBox(height: 14), sectionTitle('PAYMENT COLLECTIONS'), pw.SizedBox(height: 5),
