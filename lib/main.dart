@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:file_selector/file_selector.dart';
+import 'package:pdf/widgets.dart' as pw;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -60,6 +63,7 @@ class _DaybookPageState extends State<DaybookPage> {
   String _mode = 'Cash';
   DateTime _time = DateTime.now();
   bool _loading = true;
+  int _selectedIndex = 0;
 
   @override
   void initState() { super.initState(); _load(); }
@@ -116,7 +120,12 @@ class _DaybookPageState extends State<DaybookPage> {
     final todays = _bills.where(_isToday).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('ThaalBook'), actions:[IconButton(tooltip:'Daily closing', icon:const Icon(Icons.summarize_outlined), onPressed:_closing)]),
-      body: _loading ? const Center(child:CircularProgressIndicator()) : Center(
+      body: _loading ? const Center(child:CircularProgressIndicator()) : Row(children: [
+        NavigationRail(selectedIndex: _selectedIndex, onDestinationSelected: (i) => setState(() => _selectedIndex = i), labelType: NavigationRailLabelType.all, backgroundColor: Colors.white, destinations: const [
+          NavigationRailDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: Text('Daybook')),
+          NavigationRailDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: Text('Closing Sheet')),
+        ]), const VerticalDivider(width: 1),
+        Expanded(child: _selectedIndex == 0 ? Center(
         child: ConstrainedBox(constraints:const BoxConstraints(maxWidth:900), child: ListView(padding:const EdgeInsets.all(20), children:[
           Text('Restaurant Daybook', style:Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height:16),
@@ -149,7 +158,8 @@ class _DaybookPageState extends State<DaybookPage> {
           ))),
           const SizedBox(height:24),
           FilledButton.tonalIcon(onPressed:_closing, icon:const Icon(Icons.summarize), label:const Text('View daily closing')),
-        ]))),
+        ]))) : const ClosingSheetPage()),
+      ]),
     );
   }
 
@@ -428,5 +438,97 @@ class _DaybookPageState extends State<DaybookPage> {
         ),
       ),
     );
+  }
+}
+
+class ClosingSheetPage extends StatefulWidget {
+  const ClosingSheetPage({super.key});
+  @override
+  State<ClosingSheetPage> createState() => _ClosingSheetPageState();
+}
+class _ClosingSheetPageState extends State<ClosingSheetPage> {
+  DateTime _date = DateTime.now();
+  final _branch=TextEditingController(),_gross=TextEditingController(),_adjustment=TextEditingController(),
+    _zomato=TextEditingController(),_swiggy=TextEditingController(),_toing=TextEditingController(),
+    _phonePe=TextEditingController(),_card=TextEditingController(),_expenses=TextEditingController(),
+    _opening=TextEditingController(),_actual=TextEditingController();
+  late final List<TextEditingController> _fields=[_branch,_gross,_adjustment,_zomato,_swiggy,_toing,_phonePe,_card,_expenses,_opening,_actual];
+  bool _loading=true;
+  String get _dateKey=>_date.year.toString()+'-'+_date.month.toString().padLeft(2,'0')+'-'+_date.day.toString().padLeft(2,'0');
+  double v(TextEditingController c)=>double.tryParse(c.text.trim())??0;
+  double get _net=>v(_gross)-v(_adjustment);
+  double get _digital=>v(_zomato)+v(_swiggy)+v(_toing)+v(_phonePe)+v(_card);
+  double get _cashSales=>_net-_digital;
+  double get _expected=>v(_opening)+_cashSales-v(_expenses);
+  double get _difference=>v(_actual)-_expected;
+  String money(double n)=>'₹'+n.toStringAsFixed(2);
+  @override void initState(){super.initState();for(final c in _fields){c.addListener(_changed);}_load();}
+  Future<void> _load() async {
+    final p=await SharedPreferences.getInstance();final raw=p.getString('closing_sheet_'+_dateKey);
+    for(final c in _fields){c.clear();}
+    if(raw!=null){final d=jsonDecode(raw) as Map<String,dynamic>;
+      _branch.text=d['branch']??'';_gross.text=d['gross']??'';_adjustment.text=d['adjustment']??'';
+      _zomato.text=d['zomato']??'';_swiggy.text=d['swiggy']??'';_toing.text=d['toing']??'';
+      _phonePe.text=d['phonePe']??'';_card.text=d['card']??'';_expenses.text=d['expenses']??'';
+      _opening.text=d['opening']??'';_actual.text=d['actual']??'';}
+    if(mounted)setState(()=>_loading=false);
+  }
+  Future<void> _save() async {
+    final p=await SharedPreferences.getInstance();
+    await p.setString('closing_sheet_'+_dateKey,jsonEncode({'branch':_branch.text,'gross':_gross.text,'adjustment':_adjustment.text,
+      'zomato':_zomato.text,'swiggy':_swiggy.text,'toing':_toing.text,'phonePe':_phonePe.text,'card':_card.text,
+      'expenses':_expenses.text,'opening':_opening.text,'actual':_actual.text}));
+  }
+  void _changed(){if(mounted)setState((){});_save();}
+  Future<void> _pickDate() async {
+    final d=await showDatePicker(context:context,initialDate:_date,firstDate:DateTime(2020),lastDate:DateTime(2100));
+    if(d==null)return;await _save();setState(()=>_loading=true);_date=d;await _load();
+  }
+  Widget _input(String label,TextEditingController c,{bool text=false})=>SizedBox(width:245,child:TextField(
+    controller:c,keyboardType:text?TextInputType.text:const TextInputType.numberWithOptions(decimal:true),
+    decoration:InputDecoration(labelText:label+' *',border:const OutlineInputBorder(),filled:true,fillColor:Colors.white,prefixText:text?null:'₹ ')));
+  Widget _result(String label,double amount,{bool highlight=false})=>Container(width:245,padding:const EdgeInsets.all(15),
+    decoration:BoxDecoration(color:highlight?const Color(0xFFE7F4EE):Colors.white,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFFDCE8E2))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:Color(0xFF61756C),fontSize:13)),const SizedBox(height:6),
+      Text(money(amount),style:TextStyle(fontSize:highlight?20:17,fontWeight:FontWeight.w700,color:const Color(0xFF18332D)))]));
+  Widget _section(String title,List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700,color:Color(0xFF18332D))),const SizedBox(height:14),Wrap(spacing:14,runSpacing:14,children:children)])));
+  Future<void> _pdf() async {
+    await _save();final doc=pw.Document();
+    final rows=<List<String>>[
+      ['SALES SUMMARY','AMOUNT'],['Gross Sales',money(v(_gross))],['Adjusted Bill',money(v(_adjustment))],['Net Sales',money(_net)],['',''],
+      ['COLLECTIONS','AMOUNT'],['Zomato',money(v(_zomato))],['Swiggy',money(v(_swiggy))],['Toing',money(v(_toing))],
+      ['PhonePe',money(v(_phonePe))],['Card',money(v(_card))],['Total Digital Collection',money(_digital)],['',''],
+      ['CASH RECONCILIATION','AMOUNT'],['Cash Sales',money(_cashSales)],['Cash Expenses',money(v(_expenses))],
+      ['Opening Balance',money(v(_opening))],['Expected Cash in Hand',money(_expected)],['Actual Cash in Hand',money(v(_actual))],['Cash Excess / (Short)',money(_difference)]];
+    doc.addPage(pw.Page(pageFormat:PdfPageFormat.a4,margin:const pw.EdgeInsets.all(32),build:(ctx)=>pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
+      pw.Text('DAILY SALES & CASH CLOSING',style:pw.TextStyle(fontSize:19,fontWeight:pw.FontWeight.bold)),
+      pw.SizedBox(height:8),pw.Text('Date: '+_dateKey+'     Outlet / Branch: '+_branch.text),pw.SizedBox(height:22),
+      pw.TableHelper.fromTextArray(data:rows,headerDecoration:const pw.BoxDecoration(color:PdfColor(0.90,0.95,0.92)),
+        headerStyle:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:10),cellStyle:const pw.TextStyle(fontSize:10),
+        cellPadding:const pw.EdgeInsets.symmetric(horizontal:9,vertical:7),border:pw.TableBorder.all(color:PdfColor(0.83,0.87,0.85),width:0.5)),
+      pw.SizedBox(height:18),pw.Text('Cash closing: '+(_difference.abs()<0.005?'BALANCED':_difference>0?'CASH EXCESS':'CASH SHORT'),
+        style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:12))])));
+    final loc=await getSaveLocation(suggestedName:'ThaalBook_Closing_'+_dateKey+'.pdf');
+    if(loc==null||loc.path==null)return;
+    await File(loc.path!).writeAsBytes(await doc.save());
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('PDF saved: '+loc.path!+'. You can now share this file.')));
+  }
+  @override void dispose(){for(final c in _fields){c.removeListener(_changed);c.dispose();}super.dispose();}
+  @override Widget build(BuildContext context){
+    if(_loading)return const Center(child:CircularProgressIndicator());
+    final status=_difference.abs()<0.005?'BALANCED':_difference>0?'CASH EXCESS':'CASH SHORT';
+    return ListView(padding:const EdgeInsets.all(22),children:[
+      Row(children:[const Expanded(child:Text('Daily Sales & Cash Closing',style:TextStyle(fontSize:24,fontWeight:FontWeight.w700,color:Color(0xFF18332D)))),
+        OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text(_dateKey)),const SizedBox(width:10),
+        FilledButton.icon(onPressed:_pdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Save / Share PDF'))]),
+      const Padding(padding:EdgeInsets.only(top:5,bottom:16),child:Text('* Manual entry required    •    Calculated fields update automatically')),
+      _section('OUTLET DETAILS',[_input('Outlet / Branch',_branch,text:true)]),
+      _section('SALES SUMMARY',[_input('Gross Sales',_gross),_input('Adjusted Bill',_adjustment),_result('Total Bill Adjustments',v(_adjustment)),_result('Net Sales',_net,highlight:true)]),
+      _section('COLLECTIONS',[_input('Zomato',_zomato),_input('Swiggy',_swiggy),_input('Toing',_toing),_input('PhonePe',_phonePe),_input('Card',_card),_result('Total Digital Collection',_digital,highlight:true)]),
+      _section('CASH RECONCILIATION',[_result('Net Sales',_net),_result('Cash Sales',_cashSales,highlight:true),_input('Cash Expenses',_expenses),_input('Opening Balance',_opening),_result('Expected Cash in Hand',_expected,highlight:true),_input('Actual Cash in Hand',_actual),_result('Cash Excess / (Short)',_difference)]),
+      Card(child:Padding(padding:const EdgeInsets.all(18),child:Row(children:[const Expanded(child:Text('CASH CLOSING STATUS',style:TextStyle(fontWeight:FontWeight.w700))),
+        Text(status,style:TextStyle(color:status=='BALANCED'?Colors.green:Colors.deepOrange,fontWeight:FontWeight.w800,fontSize:16))]))),
+    ]);
   }
 }
