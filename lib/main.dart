@@ -469,10 +469,10 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     for(final c in _fields){c.clear();}
     if(raw==null){_branch.text='HMT KLAMASSERY';_opening.text='2000';}
     if(raw!=null){final d=jsonDecode(raw) as Map<String,dynamic>;
-      _branch.text=d['branch']??'HMT KLAMASSERY';_gross.text=d['gross']??'';_adjustment.text=d['adjustment']??'';
+      _branch.text=(d['branch']??'').toString().isEmpty?'HMT KLAMASSERY':d['branch'];_gross.text=d['gross']??'';_adjustment.text=d['adjustment']??'';
       _zomato.text=d['zomato']??'';_swiggy.text=d['swiggy']??'';_toing.text=d['toing']??'';
       _phonePe.text=d['phonePe']??'';_card.text=d['card']??'';_expenses.text=d['expenses']??'';
-      _opening.text=d['opening']??'2000';_actual.text=d['actual']??'';}
+      _opening.text=(d['opening']??'').toString().isEmpty?'2000':d['opening'].toString();_actual.text=d['actual']??'';}
     if(mounted)setState(()=>_loading=false);
   }
   Future<void> _save() async {
@@ -492,7 +492,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
   Widget _result(String label,double amount,{bool highlight=false})=>Container(width:245,padding:const EdgeInsets.all(15),
     decoration:BoxDecoration(color:highlight?const Color(0xFF203C32):const Color(0xFF1B2925),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF344740))),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:Color(0xFFB8C8C1),fontSize:13)),const SizedBox(height:6),
-      Text(money(amount),style:TextStyle(fontSize:highlight?20:17,fontWeight:FontWeight.w700,color:const Color(0xFF18332D)))]));
+      Text(money(amount),style:TextStyle(fontSize:highlight?20:17,fontWeight:FontWeight.w700,color:const Color(0xFFE7F0EC)))]));
   Widget _section(String title,List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC))),const SizedBox(height:14),Wrap(spacing:14,runSpacing:14,children:children)])));
   Future<void> _pdf() async {
