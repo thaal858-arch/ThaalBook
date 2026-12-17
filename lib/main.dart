@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
+import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -479,7 +480,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
       'zomato':_zomato.text,'swiggy':_swiggy.text,'toing':_toing.text,'phonePe':_phonePe.text,'card':_card.text,
       'expenses':_expenses.text,'opening':_opening.text,'actual':_actual.text}));
   }
-  void _changed(){if(mounted)setState((){});_save();}
+  void _changed(){if(_loading)return;if(mounted)setState((){});_save();}
   Future<void> _pickDate() async {
     final d=await showDatePicker(context:context,initialDate:_date,firstDate:DateTime(2020),lastDate:DateTime(2100));
     if(d==null)return;await _save();setState(()=>_loading=true);_date=d;await _load();
