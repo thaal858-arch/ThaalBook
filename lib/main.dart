@@ -495,26 +495,162 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
       Text(money(amount),style:TextStyle(fontSize:highlight?20:17,fontWeight:FontWeight.w700,color:const Color(0xFFE7F0EC)))]));
   Widget _section(String title,List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
     Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC))),const SizedBox(height:14),Wrap(spacing:14,runSpacing:14,children:children)])));
+  Map<String, dynamic> _snapshot() => {
+    'date': _dateKey, 'savedAt': DateTime.now().toIso8601String(),
+    'branch': _branch.text.trim(), 'gross': v(_gross), 'adjustment': v(_adjustment),
+    'net': _net, 'zomato': v(_zomato), 'swiggy': v(_swiggy), 'toing': v(_toing),
+    'phonePe': v(_phonePe), 'card': v(_card), 'digital': _digital, 'cashSales': _cashSales,
+    'expenses': v(_expenses), 'opening': v(_opening), 'expected': _expected,
+    'actual': v(_actual), 'difference': _difference,
+    'status': _difference.abs() < 0.005 ? 'BALANCED' : _difference > 0 ? 'CASH EXCESS' : 'CASH SHORT',
+  };
+
+  Future<void> _addToHistory(Map<String, dynamic> entry) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('closing_sheet_history');
+    final history = raw == null ? <Map<String, dynamic>>[] :
+      (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    history.insert(0, entry);
+    await prefs.setString('closing_sheet_history', jsonEncode(history));
+  }
+
+  Future<void> _clearAfterSave() async {
+    for (final c in _fields) { c.clear(); }
+    _branch.text = 'HMT KLAMASSERY';
+    _opening.text = '2000';
+    await _save();
+    if (mounted) setState(() {});
+  }
+
+  Widget _historyLine(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(children: [
+      Expanded(child: Text(label, style: const TextStyle(color: Color(0xFFB8C8C1)))),
+      Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+    ]),
+  );
+
+  Future<void> _showHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('closing_sheet_history');
+    final history = raw == null ? <Map<String, dynamic>>[] :
+      (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: const Color(0xFF1B2925),
+      title: const Text('Closing History'),
+      content: SizedBox(width: 620, height: 440,
+        child: history.isEmpty ? const Center(child: Text('No saved closing records yet.')) :
+        ListView.separated(
+          itemCount: history.length,
+          separatorBuilder: (_, __) => const Divider(color: Color(0xFF344740)),
+          itemBuilder: (context, index) {
+            final item = history[index];
+            final dt = DateTime.tryParse(item['savedAt']?.toString() ?? '');
+            final saved = dt == null ? '' : dt.toLocal().toString().substring(0, 16);
+            final net = (item['net'] as num?)?.toDouble() ?? 0;
+            final diff = (item['difference'] as num?)?.toDouble() ?? 0;
+            return ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text((item['date'] ?? '') .toString() + ' • ' + (item['branch'] ?? '').toString()),
+              subtitle: Text('Saved: ' + saved + '\nNet sales: ' + money(net) + ' • Difference: ' + money(diff)),
+              isThreeLine: true,
+              trailing: Text((item['status'] ?? '').toString()),
+              onTap: () => showDialog<void>(context: ctx, builder: (detailCtx) => AlertDialog(
+                backgroundColor: const Color(0xFF1B2925),
+                title: Text('Closing • ' + (item['date'] ?? '').toString()),
+                content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _historyLine('Outlet', (item['branch'] ?? '').toString()),
+                    _historyLine('Gross Sales', money((item['gross'] as num?)?.toDouble() ?? 0)),
+                    _historyLine('Adjusted Bill', money((item['adjustment'] as num?)?.toDouble() ?? 0)),
+                    _historyLine('Net Sales', money(net)),
+                    _historyLine('Digital Collection', money((item['digital'] as num?)?.toDouble() ?? 0)),
+                    _historyLine('Cash Sales', money((item['cashSales'] as num?)?.toDouble() ?? 0)),
+                    _historyLine('Cash Expenses', money((item['expenses'] as num?)?.toDouble() ?? 0)),
+                    _historyLine('Opening Balance', money((item['opening'] as num?)?.toDouble() ?? 0)),
+                    _historyLine('Expected Cash', money((item['expected'] as num?)?.toDouble() ?? 0)),
+                    _historyLine('Actual Cash', money((item['actual'] as num?)?.toDouble() ?? 0)),
+                    _historyLine('Excess / (Short)', money(diff)),
+                  ],
+                ))),
+                actions: [TextButton(onPressed: () => Navigator.pop(detailCtx), child: const Text('Close'))],
+              )),
+            );
+          },
+        )),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done'))],
+    ));
+  }
+
   Future<void> _pdf() async {
-    await _save();final doc=pw.Document();
-    final rows=<List<String>>[
-      ['SALES SUMMARY','AMOUNT'],['Gross Sales',money(v(_gross))],['Adjusted Bill',money(v(_adjustment))],['Net Sales',money(_net)],['',''],
-      ['COLLECTIONS','AMOUNT'],['Zomato',money(v(_zomato))],['Swiggy',money(v(_swiggy))],['Toing',money(v(_toing))],
-      ['PhonePe',money(v(_phonePe))],['Card',money(v(_card))],['Total Digital Collection',money(_digital)],['',''],
-      ['CASH RECONCILIATION','AMOUNT'],['Cash Sales',money(_cashSales)],['Cash Expenses',money(v(_expenses))],
-      ['Opening Balance',money(v(_opening))],['Expected Cash in Hand',money(_expected)],['Actual Cash in Hand',money(v(_actual))],['Cash Excess / (Short)',money(_difference)]];
-    doc.addPage(pw.Page(pageFormat:PdfPageFormat.a4,margin:const pw.EdgeInsets.all(32),build:(ctx)=>pw.Column(crossAxisAlignment:pw.CrossAxisAlignment.stretch,children:[
-      pw.Text('DAILY SALES & CASH CLOSING',style:pw.TextStyle(fontSize:19,fontWeight:pw.FontWeight.bold)),
-      pw.SizedBox(height:8),pw.Text('Date: '+_dateKey+'     Outlet / Branch: '+_branch.text),pw.SizedBox(height:22),
-      pw.TableHelper.fromTextArray(data:rows,headerDecoration:const pw.BoxDecoration(color:PdfColor(0.90,0.95,0.92)),
-        headerStyle:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:10),cellStyle:const pw.TextStyle(fontSize:10),
-        cellPadding:const pw.EdgeInsets.symmetric(horizontal:9,vertical:7),border:pw.TableBorder.all(color:PdfColor(0.83,0.87,0.85),width:0.5)),
-      pw.SizedBox(height:18),pw.Text('Cash closing: '+(_difference.abs()<0.005?'BALANCED':_difference>0?'CASH EXCESS':'CASH SHORT'),
-        style:pw.TextStyle(fontWeight:pw.FontWeight.bold,fontSize:12))])));
-    final loc=await getSaveLocation(suggestedName:'ThaalBook_Closing_'+_dateKey+'.pdf');
-    if(loc==null||loc.path==null)return;
-    await File(loc.path!).writeAsBytes(await doc.save());
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('PDF saved: '+loc.path!+'. You can now share this file.')));
+    final entry = _snapshot();
+    final doc = pw.Document();
+    const darkGreen = PdfColor(0.07, 0.28, 0.22);
+    const lightGreen = PdfColor(0.91, 0.96, 0.93);
+    const border = PdfColor(0.82, 0.88, 0.84);
+    pw.Widget sectionTitle(String title) => pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: pw.BoxDecoration(color: darkGreen, borderRadius: pw.BorderRadius.circular(4)),
+      child: pw.Text(title, style: pw.TextStyle(color: PdfColors.white, fontSize: 10, fontWeight: pw.FontWeight.bold)),
+    );
+    pw.Widget amountCard(String label, double value) => pw.Expanded(child: pw.Container(
+      padding: const pw.EdgeInsets.all(12),
+      decoration: pw.BoxDecoration(color: lightGreen, border: pw.Border.all(color: border), borderRadius: pw.BorderRadius.circular(5)),
+      child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+        pw.Text(label, style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+        pw.SizedBox(height: 5),
+        pw.Text(money(value), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: darkGreen)),
+      ]),
+    ));
+    pw.Widget dataTable(List<List<String>> rows) => pw.TableHelper.fromTextArray(
+      data: rows,
+      headerDecoration: const pw.BoxDecoration(color: lightGreen),
+      headerStyle: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, color: darkGreen),
+      cellStyle: const pw.TextStyle(fontSize: 9),
+      cellPadding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      border: pw.TableBorder.all(color: border, width: 0.5),
+    );
+    doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.all(34),
+      build: (ctx) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        pw.Container(padding: const pw.EdgeInsets.all(18),
+          decoration: pw.BoxDecoration(color: darkGreen, borderRadius: pw.BorderRadius.circular(8)),
+          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+            pw.Text('THAALBOOK', style: pw.TextStyle(color: PdfColors.white, fontSize: 10, letterSpacing: 2, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 7),
+            pw.Text('DAILY SALES & CASH CLOSING', style: pw.TextStyle(color: PdfColors.white, fontSize: 19, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 7),
+            pw.Text('Outlet: ' + _branch.text.trim() + '     Date: ' + _dateKey, style: const pw.TextStyle(color: PdfColors.white, fontSize: 9)),
+          ])),
+        pw.SizedBox(height: 16),
+        pw.Row(children: [amountCard('GROSS SALES', _grossValue), pw.SizedBox(width: 8), amountCard('NET SALES', _net), pw.SizedBox(width: 8), amountCard('DIGITAL COLLECTION', _digital)]),
+        pw.SizedBox(height: 17), sectionTitle('SALES SUMMARY'), pw.SizedBox(height: 5),
+        dataTable([['Description', 'Amount'], ['Gross Sales', money(_grossValue)], ['Adjusted Bill', money(_adjusted)], ['Net Sales', money(_net)]]),
+        pw.SizedBox(height: 14), sectionTitle('PAYMENT COLLECTIONS'), pw.SizedBox(height: 5),
+        dataTable([['Collection Mode', 'Amount'], ['Zomato', money(v(_zomato))], ['Swiggy', money(v(_swiggy))], ['Toing', money(v(_toing))], ['PhonePe', money(v(_phonePe))], ['Card', money(v(_card))], ['TOTAL DIGITAL COLLECTION', money(_digital)]]),
+        pw.SizedBox(height: 14), sectionTitle('CASH RECONCILIATION'), pw.SizedBox(height: 5),
+        dataTable([['Description', 'Amount'], ['Cash Sales', money(_cashSales)], ['Cash Expenses', money(v(_expenses))], ['Opening Balance', money(v(_opening))], ['Expected Cash in Hand', money(_expected)], ['Actual Cash in Hand', money(v(_actual))], ['Cash Excess / (Short)', money(_difference)]]),
+        pw.SizedBox(height: 12),
+        pw.Container(padding: const pw.EdgeInsets.all(12), decoration: pw.BoxDecoration(color: lightGreen, border: pw.Border.all(color: border), borderRadius: pw.BorderRadius.circular(5)),
+          child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+            pw.Text('CASH CLOSING STATUS', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: darkGreen)),
+            pw.Text(entry['status'].toString(), style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: darkGreen)),
+          ])),
+        pw.Spacer(), pw.Divider(color: border),
+        pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+          pw.Text('Prepared by: ____________________', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+          pw.Text('Verified by: ____________________', style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+        ]),
+        pw.SizedBox(height: 8), pw.Center(child: pw.Text('Generated by ThaalBook', style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey600))),
+      ]),
+    ));
+    final location = await getSaveLocation(suggestedName: 'ThaalBook_Closing_' + _dateKey + '.pdf');
+    if (location == null || location.path == null) return;
+    await File(location.path!).writeAsBytes(await doc.save());
+    await _addToHistory(entry);
+    await _clearAfterSave();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Closing saved and PDF created: ' + location.path!)));
   }
   @override void dispose(){for(final c in _fields){c.removeListener(_changed);c.dispose();}super.dispose();}
   @override Widget build(BuildContext context){
@@ -522,7 +658,8 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     final status=_difference.abs()<0.005?'BALANCED':_difference>0?'CASH EXCESS':'CASH SHORT';
     return ListView(padding:const EdgeInsets.all(22),children:[
       Row(children:[const Expanded(child:Text('Daily Sales & Cash Closing',style:TextStyle(fontSize:24,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC)))),
-        OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text(_dateKey)),const SizedBox(width:10),
+        OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text(_dateKey)),const SizedBox(width:8),
+        OutlinedButton.icon(onPressed:_showHistory,icon:const Icon(Icons.history),label:const Text('History')),const SizedBox(width:8),
         FilledButton.icon(onPressed:_pdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Save / Share PDF'))]),
       const Padding(padding:EdgeInsets.only(top:5,bottom:16),child:Text('* Manual entry required    •    Calculated fields update automatically')),
       _section('OUTLET DETAILS',[_input('Outlet / Branch',_branch,text:true)]),
