@@ -11,7 +11,20 @@ class ThaalBookApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'ThaalBook',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: const Color(0xFF176B55), useMaterial3: true),
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF137A63),
+        brightness: Brightness.light,
+      ),
+      useMaterial3: true,
+      scaffoldBackgroundColor: const Color(0xFFF4F7F6),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFFF4F7F6),
+        foregroundColor: Color(0xFF18332D),
+        elevation: 0,
+        centerTitle: false,
+      ),
+    ),
     home: const DaybookPage(),
   );
 }
@@ -144,13 +157,276 @@ class _DaybookPageState extends State<DaybookPage> {
     Text(label, style:TextStyle(color:color,fontWeight:FontWeight.w600)), const SizedBox(height:6), Text('₹${value.toStringAsFixed(2)}', style:Theme.of(context).textTheme.titleLarge),
   ]))));
   void _closing() {
-    final settled = _bills.where((b)=>_isToday(b)&&b.status=='Settled').toList();
-    showDialog(context:context,builder:(ctx)=>AlertDialog(title:const Text('Daily closing'), content:SizedBox(width:360, child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('Settled sales: ₹${_sales.toStringAsFixed(2)}'),
-      Text('Pending amount: ₹${_pending.toStringAsFixed(2)}'),
-      Text('Cancelled amount (excluded): ₹${_cancelled.toStringAsFixed(2)}'),
-      const Divider(), ..._modes.map((m){final total=settled.where((b)=>b.mode==m).fold(0.0,(s,b)=>s+b.amount); return Text('$m: ₹${total.toStringAsFixed(2)}');}),
-      const SizedBox(height:8), Text('Settled bills: ${settled.length}'),
-    ])), actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))]));
+    final settled = _bills
+        .where((b) => _isToday(b) && b.status == 'Settled')
+        .toList();
+
+    Widget amountTile(String label, double value, Color color, IconData icon) {
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: color.withValues(alpha: 0.16)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: color, size: 19),
+              const SizedBox(height: 10),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '₹${value.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    color: Color(0xFF18332D),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 720),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(26, 24, 26, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE8F4EF),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(
+                        Icons.summarize_rounded,
+                        color: Color(0xFF137A63),
+                        size: 25,
+                      ),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Daily closing',
+                            style: TextStyle(
+                              color: Color(0xFF18332D),
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _today,
+                            style: const TextStyle(
+                              color: Color(0xFF71817B),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF137A63),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.check_circle_outline,
+                              color: Colors.white70, size: 18),
+                          SizedBox(width: 8),
+                          Text(
+                            'TOTAL SETTLED SALES',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              letterSpacing: 1.0,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 9),
+                      Text(
+                        '₹${_sales.toStringAsFixed(2)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${settled.length} settled bill${settled.length == 1 ? '' : 's'}',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    amountTile('Pending', _pending, const Color(0xFFB7791F),
+                        Icons.hourglass_bottom_rounded),
+                    const SizedBox(width: 12),
+                    amountTile('Cancelled', _cancelled, const Color(0xFFC2414B),
+                        Icons.cancel_outlined),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  'PAYMENT BREAKDOWN',
+                  style: TextStyle(
+                    color: Color(0xFF71817B),
+                    fontSize: 11,
+                    letterSpacing: 1.1,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                ..._modes.map((mode) {
+                  final total = settled
+                      .where((b) => b.mode == mode)
+                      .fold(0.0, (sum, bill) => sum + bill.amount);
+                  final icon = switch (mode) {
+                    'Cash' => Icons.payments_outlined,
+                    'UPI' => Icons.qr_code_2_rounded,
+                    'Card' => Icons.credit_card_rounded,
+                    'Bank Transfer' => Icons.account_balance_outlined,
+                    'Credit' => Icons.receipt_long_outlined,
+                    _ => Icons.more_horiz_rounded,
+                  };
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF1F5F3),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(icon,
+                              size: 18, color: const Color(0xFF55736A)),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Text(
+                            mode,
+                            style: const TextStyle(
+                              color: Color(0xFF344A43),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '₹${total.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            color: Color(0xFF18332D),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+                const Divider(height: 24, color: Color(0xFFE8EEEB)),
+                Row(
+                  children: [
+                    const Icon(Icons.receipt_long_outlined,
+                        size: 18, color: Color(0xFF71817B)),
+                    const SizedBox(width: 9),
+                    const Expanded(
+                      child: Text(
+                        'Settled bills',
+                        style: TextStyle(
+                          color: Color(0xFF52665E),
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${settled.length}',
+                      style: const TextStyle(
+                        color: Color(0xFF18332D),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF137A63),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 25, vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Done'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
