@@ -15,6 +15,6 @@ void main() {
 
     expect(find.text('ThaalBook'), findsOneWidget);
     expect(find.text('Restaurant Daybook'), findsOneWidget);
-    expect(find.text('Add bill'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Add bill'), findsOneWidget);
   });
 }
