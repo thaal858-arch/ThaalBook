@@ -18,13 +18,13 @@ class ThaalBookApp extends StatelessWidget {
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(
         seedColor: const Color(0xFF137A63),
-        brightness: Brightness.light,
+        brightness: Brightness.dark,
       ),
       useMaterial3: true,
-      scaffoldBackgroundColor: const Color(0xFFF4F7F6),
+      scaffoldBackgroundColor: const Color(0xFF101A17),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFFF4F7F6),
-        foregroundColor: Color(0xFF18332D),
+        backgroundColor: Color(0xFF101A17),
+        foregroundColor: Color(0xFFE7F0EC),
         elevation: 0,
         centerTitle: false,
       ),
@@ -122,7 +122,7 @@ class _DaybookPageState extends State<DaybookPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('ThaalBook'), actions:[IconButton(tooltip:'Daily closing', icon:const Icon(Icons.summarize_outlined), onPressed:_closing)]),
       body: _loading ? const Center(child:CircularProgressIndicator()) : Row(children: [
-        NavigationRail(selectedIndex: _selectedIndex, onDestinationSelected: (i) => setState(() => _selectedIndex = i), labelType: NavigationRailLabelType.all, backgroundColor: Colors.white, destinations: const [
+        NavigationRail(selectedIndex: _selectedIndex, onDestinationSelected: (i) => setState(() => _selectedIndex = i), labelType: NavigationRailLabelType.all, backgroundColor: const Color(0xFF17231F), destinations: const [
           NavigationRailDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: Text('Daybook')),
           NavigationRailDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: Text('Closing Sheet')),
         ]), const VerticalDivider(width: 1),
@@ -216,7 +216,7 @@ class _DaybookPageState extends State<DaybookPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xFF1B2925),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
@@ -235,7 +235,7 @@ class _DaybookPageState extends State<DaybookPage> {
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8F4EF),
+                        color: const Color(0xFF203C32),
                         borderRadius: BorderRadius.circular(15),
                       ),
                       child: const Icon(
@@ -362,18 +362,18 @@ class _DaybookPageState extends State<DaybookPage> {
                           width: 34,
                           height: 34,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F3),
+                            color: const Color(0xFF263832),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(icon,
-                              size: 18, color: const Color(0xFF55736A)),
+                              size: 18, color: const Color(0xFF9AB7AA)),
                         ),
                         const SizedBox(width: 11),
                         Expanded(
                           child: Text(
                             mode,
                             style: const TextStyle(
-                              color: Color(0xFF344A43),
+                              color: Color(0xFFD0DDD7),
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
@@ -401,7 +401,7 @@ class _DaybookPageState extends State<DaybookPage> {
                       child: Text(
                         'Settled bills',
                         style: TextStyle(
-                          color: Color(0xFF52665E),
+                          color: Color(0xFFB8C8C1),
                           fontSize: 14,
                         ),
                       ),
@@ -449,7 +449,7 @@ class ClosingSheetPage extends StatefulWidget {
 }
 class _ClosingSheetPageState extends State<ClosingSheetPage> {
   DateTime _date = DateTime.now();
-  final _branch=TextEditingController(),_gross=TextEditingController(),_adjustment=TextEditingController(),
+  final _branch=TextEditingController(text: 'HMT KLAMASSERY'),_gross=TextEditingController(),_adjustment=TextEditingController(),
     _zomato=TextEditingController(),_swiggy=TextEditingController(),_toing=TextEditingController(),
     _phonePe=TextEditingController(),_card=TextEditingController(),_expenses=TextEditingController(),
     _opening=TextEditingController(),_actual=TextEditingController();
@@ -467,11 +467,12 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
   Future<void> _load() async {
     final p=await SharedPreferences.getInstance();final raw=p.getString('closing_sheet_'+_dateKey);
     for(final c in _fields){c.clear();}
+    if(raw==null){_branch.text='HMT KLAMASSERY';_opening.text='2000';}
     if(raw!=null){final d=jsonDecode(raw) as Map<String,dynamic>;
-      _branch.text=d['branch']??'';_gross.text=d['gross']??'';_adjustment.text=d['adjustment']??'';
+      _branch.text=d['branch']??'HMT KLAMASSERY';_gross.text=d['gross']??'';_adjustment.text=d['adjustment']??'';
       _zomato.text=d['zomato']??'';_swiggy.text=d['swiggy']??'';_toing.text=d['toing']??'';
       _phonePe.text=d['phonePe']??'';_card.text=d['card']??'';_expenses.text=d['expenses']??'';
-      _opening.text=d['opening']??'';_actual.text=d['actual']??'';}
+      _opening.text=d['opening']??'2000';_actual.text=d['actual']??'';}
     if(mounted)setState(()=>_loading=false);
   }
   Future<void> _save() async {
@@ -487,13 +488,13 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
   }
   Widget _input(String label,TextEditingController c,{bool text=false})=>SizedBox(width:245,child:TextField(
     controller:c,keyboardType:text?TextInputType.text:const TextInputType.numberWithOptions(decimal:true),
-    decoration:InputDecoration(labelText:label+' *',border:const OutlineInputBorder(),filled:true,fillColor:Colors.white,prefixText:text?null:'₹ ')));
+    decoration:InputDecoration(labelText:label+' *',border:const OutlineInputBorder(),filled:true,fillColor:const Color(0xFF202F2A),prefixText:text?null:'₹ ')));
   Widget _result(String label,double amount,{bool highlight=false})=>Container(width:245,padding:const EdgeInsets.all(15),
-    decoration:BoxDecoration(color:highlight?const Color(0xFFE7F4EE):Colors.white,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFFDCE8E2))),
-    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:Color(0xFF61756C),fontSize:13)),const SizedBox(height:6),
+    decoration:BoxDecoration(color:highlight?const Color(0xFF203C32):const Color(0xFF1B2925),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF344740))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:Color(0xFFB8C8C1),fontSize:13)),const SizedBox(height:6),
       Text(money(amount),style:TextStyle(fontSize:highlight?20:17,fontWeight:FontWeight.w700,color:const Color(0xFF18332D)))]));
   Widget _section(String title,List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700,color:Color(0xFF18332D))),const SizedBox(height:14),Wrap(spacing:14,runSpacing:14,children:children)])));
+    Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC))),const SizedBox(height:14),Wrap(spacing:14,runSpacing:14,children:children)])));
   Future<void> _pdf() async {
     await _save();final doc=pw.Document();
     final rows=<List<String>>[
@@ -520,7 +521,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     if(_loading)return const Center(child:CircularProgressIndicator());
     final status=_difference.abs()<0.005?'BALANCED':_difference>0?'CASH EXCESS':'CASH SHORT';
     return ListView(padding:const EdgeInsets.all(22),children:[
-      Row(children:[const Expanded(child:Text('Daily Sales & Cash Closing',style:TextStyle(fontSize:24,fontWeight:FontWeight.w700,color:Color(0xFF18332D)))),
+      Row(children:[const Expanded(child:Text('Daily Sales & Cash Closing',style:TextStyle(fontSize:24,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC)))),
         OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text(_dateKey)),const SizedBox(width:10),
         FilledButton.icon(onPressed:_pdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Save / Share PDF'))]),
       const Padding(padding:EdgeInsets.only(top:5,bottom:16),child:Text('* Manual entry required    •    Calculated fields update automatically')),
