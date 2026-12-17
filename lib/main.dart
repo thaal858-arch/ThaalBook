@@ -525,7 +525,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
         FilledButton.icon(onPressed:_pdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Save / Share PDF'))]),
       const Padding(padding:EdgeInsets.only(top:5,bottom:16),child:Text('* Manual entry required    •    Calculated fields update automatically')),
       _section('OUTLET DETAILS',[_input('Outlet / Branch',_branch,text:true)]),
-      _section('SALES SUMMARY',[_input('Gross Sales',_gross),_input('Adjusted Bill',_adjustment),_result('Total Bill Adjustments',v(_adjustment)),_result('Net Sales',_net,highlight:true)]),
+      _section('SALES SUMMARY',[_input('Gross Sales',_gross),_input('Adjusted Bill',_adjustment),_result('Net Sales',_net,highlight:true)]),
       _section('COLLECTIONS',[_input('Zomato',_zomato),_input('Swiggy',_swiggy),_input('Toing',_toing),_input('PhonePe',_phonePe),_input('Card',_card),_result('Total Digital Collection',_digital,highlight:true)]),
       _section('CASH RECONCILIATION',[_result('Net Sales',_net),_result('Cash Sales',_cashSales,highlight:true),_input('Cash Expenses',_expenses),_input('Opening Balance',_opening),_result('Expected Cash in Hand',_expected,highlight:true),_input('Actual Cash in Hand',_actual),_result('Cash Excess / (Short)',_difference)]),
       Card(child:Padding(padding:const EdgeInsets.all(18),child:Row(children:[const Expanded(child:Text('CASH CLOSING STATUS',style:TextStyle(fontWeight:FontWeight.w700))),
