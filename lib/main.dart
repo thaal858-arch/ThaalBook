@@ -113,7 +113,7 @@ class _DaybookPageState extends State<DaybookPage> {
             Wrap(spacing:12, runSpacing:12, children:[
               SizedBox(width:180, child:TextField(controller:_number, decoration:const InputDecoration(labelText:'Bill number', border:OutlineInputBorder()))),
               SizedBox(width:180, child:TextField(controller:_amount, keyboardType:const TextInputType.numberWithOptions(decimal:true), decoration:const InputDecoration(labelText:'Amount (₹)', border:OutlineInputBorder()))),
-              SizedBox(width:190, child:DropdownButtonFormField<String>(initialValue:_mode, decoration:const InputDecoration(labelText:'Payment mode', border:OutlineInputBorder()), items:_modes.map((m)=>DropdownMenuItem(value:m,child:Text(m))).toList(), onChanged:(v)=>setState(()=>_mode=v!))),
+              SizedBox(width:190, child:DropdownButtonFormField<String>(initialValue:_mode, isExpanded:true, decoration:const InputDecoration(labelText:'Payment mode', border:OutlineInputBorder()), items:_modes.map((m)=>DropdownMenuItem(value:m,child:Text(m))).toList(), onChanged:(v)=>setState(()=>_mode=v!))),
               OutlinedButton.icon(onPressed:_pickTime, icon:const Icon(Icons.schedule), label:Text(TimeOfDay.fromDateTime(_time).format(context))),
             ]),
             const SizedBox(height:12), Align(alignment:Alignment.centerRight, child:FilledButton.icon(onPressed:_addBill, icon:const Icon(Icons.add), label:const Text('Add bill'))),
