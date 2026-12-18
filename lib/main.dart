@@ -454,21 +454,8 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     _phonePe=TextEditingController(),_card=TextEditingController(),_expenses=TextEditingController(),
     _opening=TextEditingController(),_actual=TextEditingController();
   late final List<TextEditingController> _fields=[_branch,_gross,_adjustment,_zomato,_swiggy,_toing,_phonePe,_card,_expenses,_opening,_actual];
-  final Map<TextEditingController,FocusNode> _fieldFocus={
-    _gross:FocusNode(debugLabel:'Gross Sales'),
-    _adjustment:FocusNode(debugLabel:'Adjusted Bill'),
-    _zomato:FocusNode(debugLabel:'Zomato'),
-    _swiggy:FocusNode(debugLabel:'Swiggy'),
-    _toing:FocusNode(debugLabel:'Toing'),
-    _phonePe:FocusNode(debugLabel:'PhonePe'),
-    _card:FocusNode(debugLabel:'Card'),
-    _expenses:FocusNode(debugLabel:'Cash Expenses'),
-    _opening:FocusNode(debugLabel:'Opening Balance'),
-    _actual:FocusNode(debugLabel:'Actual Cash'),
-    _branch:FocusNode(debugLabel:'Outlet / Branch'),
-  };
+  late final Map<TextEditingController,FocusNode> _fieldFocus;
   final FocusNode _pdfFocus=FocusNode(debugLabel:'Save PDF');
-  final List<TextEditingController> _keyboardOrder=[];
   void _advanceFocus(TextEditingController current){
     const order=['gross','adjustment','zomato','swiggy','toing','phonePe','card','expenses','opening','actual','branch'];
     final controllers=<String,TextEditingController>{
@@ -492,7 +479,24 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
   double get _expected=>v(_opening)+_cashSales-v(_expenses);
   double get _difference=>v(_actual)-_expected;
   String money(double n)=>'Rs. '+n.toStringAsFixed(2);
-  @override void initState(){super.initState();for(final c in _fields){c.addListener(_changed);}_load();}
+  @override void initState(){
+    super.initState();
+    _fieldFocus={
+      _gross:FocusNode(debugLabel:'Gross Sales'),
+      _adjustment:FocusNode(debugLabel:'Adjusted Bill'),
+      _zomato:FocusNode(debugLabel:'Zomato'),
+      _swiggy:FocusNode(debugLabel:'Swiggy'),
+      _toing:FocusNode(debugLabel:'Toing'),
+      _phonePe:FocusNode(debugLabel:'PhonePe'),
+      _card:FocusNode(debugLabel:'Card'),
+      _expenses:FocusNode(debugLabel:'Cash Expenses'),
+      _opening:FocusNode(debugLabel:'Opening Balance'),
+      _actual:FocusNode(debugLabel:'Actual Cash'),
+      _branch:FocusNode(debugLabel:'Outlet / Branch'),
+    };
+    for(final c in _fields){c.addListener(_changed);}
+    _load();
+  }
   Future<void> _load() async {
     final p=await SharedPreferences.getInstance();final raw=p.getString('closing_sheet_'+_dateKey);
     for(final c in _fields){c.clear();}
