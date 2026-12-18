@@ -260,6 +260,7 @@ class _DaybookPageState extends State<DaybookPage> {
           const SizedBox(height:12),
           Wrap(spacing:12, runSpacing:12, children:[
             _metric('Total Sales',_sales,Colors.green),
+            _metric('Cash',_modeTotal('Cash'),Colors.green),
             _metric('UPI',_modeTotal('UPI'),Colors.teal),
             _metric('Card',_modeTotal('Card'),Colors.blue),
             _metric('Swiggy',_modeTotal('Swiggy'),Colors.deepOrange),
