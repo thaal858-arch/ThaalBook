@@ -626,7 +626,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
         pw.SizedBox(height: 16),
         pw.Row(children: [amountCard('GROSS SALES', v(_gross)), pw.SizedBox(width: 8), amountCard('NET SALES', _net), pw.SizedBox(width: 8), amountCard('DIGITAL COLLECTION', _digital)]),
         pw.SizedBox(height: 17), sectionTitle('SALES SUMMARY'), pw.SizedBox(height: 5),
-        dataTable([['Description', 'Amount'], ['Gross Sales', money(_grossValue)], ['Adjusted Bill', money(_adjusted)], ['Net Sales', money(_net)]]),
+        dataTable([['Description', 'Amount'], ['Gross Sales', money(v(_gross))], ['Adjusted Bill', money(v(_adjustment))], ['Net Sales', money(_net)]]),
         pw.SizedBox(height: 14), sectionTitle('PAYMENT COLLECTIONS'), pw.SizedBox(height: 5),
         dataTable([['Collection Mode', 'Amount'], ['Zomato', money(v(_zomato))], ['Swiggy', money(v(_swiggy))], ['Toing', money(v(_toing))], ['PhonePe', money(v(_phonePe))], ['Card', money(v(_card))], ['TOTAL DIGITAL COLLECTION', money(_digital)]]),
         pw.SizedBox(height: 14), sectionTitle('CASH RECONCILIATION'), pw.SizedBox(height: 5),
@@ -646,11 +646,11 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
       ]),
     ));
     final location = await getSaveLocation(suggestedName: 'ThaalBook_Closing_' + _dateKey + '.pdf');
-    if (location == null || location.path == null) return;
-    await File(location.path!).writeAsBytes(await doc.save());
+    final filePath = location.path;
+    await File(filePath).writeAsBytes(await doc.save());
     await _addToHistory(entry);
     await _clearAfterSave();
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Closing saved and PDF created: ' + location.path!)));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Closing saved and PDF created: ' + filePath)));
   }
   @override void dispose(){for(final c in _fields){c.removeListener(_changed);c.dispose();}super.dispose();}
   @override Widget build(BuildContext context){
