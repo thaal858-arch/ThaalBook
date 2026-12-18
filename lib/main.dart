@@ -66,7 +66,6 @@ class _DaybookPageState extends State<DaybookPage> {
   String _orderType = 'Dine In';
   DateTime _time = DateTime.now();
   Map<String, dynamic>? _shopDay;
-  int _visibleBillStart = 0;
   bool _loading = true;
   int _selectedIndex = 0;
 
@@ -120,7 +119,7 @@ class _DaybookPageState extends State<DaybookPage> {
     startController.dispose();
     if (accepted != true || first == null || first < 0 || !mounted) return;
     setState(() { _shopDay = {'startAt': DateTime(date.year,date.month,date.day,time.hour,time.minute).toIso8601String(),
-      'startNumber': first, 'nextNumber': first, 'endAt': null}; _visibleBillStart = 0; });
+      'startNumber': first, 'nextNumber': first, 'endAt': null}; });
     await _saveShopDay();
   }
   Future<void> _endShopDay() async {
@@ -152,9 +151,9 @@ class _DaybookPageState extends State<DaybookPage> {
       content: SizedBox(width: 380, child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: amountController, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Bill amount (₹)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(value: mode, decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()), items: _modes.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => mode = v ?? mode)),
+        DropdownButtonFormField<String>(initialValue: mode, decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()), items: _modes.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => mode = v ?? mode)),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(value: order, decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()), items: const ['Dine In','Takeaway','Delivery'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => order = v ?? order)),
+        DropdownButtonFormField<String>(initialValue: order, decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()), items: const ['Dine In','Takeaway','Delivery'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => order = v ?? order)),
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save bill'))],
