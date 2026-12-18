@@ -193,12 +193,12 @@ class _DaybookPageState extends State<DaybookPage> {
             const gap = 8.0;
             final width = (constraints.maxWidth - gap * 5) / 6;
             return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-              itemCount: 500, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 6, crossAxisSpacing: gap, mainAxisSpacing: gap, childAspectRatio: 1.65),
+              itemCount: 500, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 8, crossAxisSpacing: gap, mainAxisSpacing: gap, childAspectRatio: 1.15),
               itemBuilder: (context, index) {
                 final number = first + index;
                 final bill = _bills.where((b) => b.number == number.toString()).firstOrNull;
                 return SizedBox(width: width, child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(3), backgroundColor: bill == null ? null : const Color(0xFF203C32)),
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(3), backgroundColor: bill == null ? null : const Color(0xFF203C32), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                   onPressed: bill == null ? () => _openGeneratedBill(number) : null,
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     FittedBox(child: Text('$number', style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -251,8 +251,7 @@ class _DaybookPageState extends State<DaybookPage> {
           NavigationRailDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: Text('Daybook')),
           NavigationRailDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: Text('Closing Sheet')),
         ]), const VerticalDivider(width: 1),
-        Expanded(child: _selectedIndex == 0 ? Center(
-        child: ConstrainedBox(constraints:const BoxConstraints(maxWidth:900), child: ListView(padding:const EdgeInsets.all(20), children:[
+        Expanded(child: _selectedIndex == 0 ? ListView(padding:const EdgeInsets.all(20), children:[
           Text('Restaurant Daybook', style:Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height:16),
           _shopDayPanel(),
@@ -281,7 +280,7 @@ class _DaybookPageState extends State<DaybookPage> {
           ))),
           const SizedBox(height:24),
           FilledButton.tonalIcon(onPressed:_closing, icon:const Icon(Icons.summarize), label:const Text('View daily closing')),
-        ]))) : const ClosingSheetPage()),
+        ])) : const ClosingSheetPage()),
       ]),
     );
   }
