@@ -35,18 +35,19 @@ class ThaalBookApp extends StatelessWidget {
 
 class Bill {
   Bill({required this.number, required this.amount, required this.mode, required this.time,
-    this.status = 'Pending', this.cancelReason = ''});
+    this.status = 'Pending', this.cancelReason = '', this.orderType = 'Dine In'});
   final String number;
   final double amount;
   final String mode;
   final String time;
   String status;
   String cancelReason;
+  String orderType;
   Map<String, dynamic> toJson() => {'number': number, 'amount': amount, 'mode': mode,
-    'time': time, 'status': status, 'cancelReason': cancelReason};
+    'time': time, 'status': status, 'cancelReason': cancelReason, 'orderType': orderType};
   factory Bill.fromJson(Map<String, dynamic> j) => Bill(
     number: j['number'], amount: (j['amount'] as num).toDouble(), mode: j['mode'],
-    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '');
+    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'Dine In');
 }
 
 class DaybookPage extends StatefulWidget {
@@ -62,7 +63,10 @@ class _DaybookPageState extends State<DaybookPage> {
   final List<Bill> _bills = [];
   final List<String> _modes = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
+  String _orderType = 'Dine In';
   DateTime _time = DateTime.now();
+  Map<String, dynamic>? _shopDay;
+  int _visibleBillStart = 0;
   bool _loading = true;
   int _selectedIndex = 0;
 
@@ -70,6 +74,8 @@ class _DaybookPageState extends State<DaybookPage> {
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
+    final dayRaw = p.getString('active_shop_day');
+    if (dayRaw != null) _shopDay = Map<String, dynamic>.from(jsonDecode(dayRaw) as Map);
     final raw = p.getString('bills') ?? '[]';
     final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
     if (!mounted) return;
@@ -86,6 +92,124 @@ class _DaybookPageState extends State<DaybookPage> {
   double get _pending => _bills.where((b) => _isToday(b) && b.status == 'Pending').fold(0, (s,b) => s+b.amount);
   double get _cancelled => _bills.where((b) => _isToday(b) && b.status == 'Cancelled').fold(0, (s,b) => s+b.amount);
 
+  Future<void> _saveShopDay() async {
+    final p = await SharedPreferences.getInstance();
+    if (_shopDay == null) { await p.remove('active_shop_day'); }
+    else { await p.setString('active_shop_day', jsonEncode(_shopDay)); }
+  }
+  Future<void> _beginShopDay() async {
+    final startController = TextEditingController(text: (_shopDay?['nextNumber'] ?? _shopDay?['startNumber'] ?? '').toString());
+    DateTime start = DateTime.now();
+    final date = await showDatePicker(context: context, initialDate: start, firstDate: DateTime(2020), lastDate: DateTime(2100));
+    if (date == null || !mounted) { startController.dispose(); return; }
+    final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+    if (time == null || !mounted) { startController.dispose(); return; }
+    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Day Begin'),
+      content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('Start: ${date.day}/${date.month}/${date.year} • ${time.format(context)}'),
+        const SizedBox(height: 12),
+        TextField(controller: startController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Starting bill number', border: OutlineInputBorder())),
+        const SizedBox(height: 8),
+        const Text('500 consecutive bill numbers will be available.'),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Begin day'))],
+    ));
+    final first = int.tryParse(startController.text.trim());
+    startController.dispose();
+    if (accepted != true || first == null || first < 0 || !mounted) return;
+    setState(() { _shopDay = {'startAt': DateTime(date.year,date.month,date.day,time.hour,time.minute).toIso8601String(),
+      'startNumber': first, 'nextNumber': first, 'endAt': null}; _visibleBillStart = 0; });
+    await _saveShopDay();
+  }
+  Future<void> _endShopDay() async {
+    if (_shopDay == null) return;
+    final date = DateTime.now();
+    final pickedDate = await showDatePicker(context: context, initialDate: date, firstDate: DateTime(2020), lastDate: DateTime(2100));
+    if (pickedDate == null || !mounted) return;
+    final pickedTime = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+    if (pickedTime == null || !mounted) return;
+    final ended = DateTime(pickedDate.year,pickedDate.month,pickedDate.day,pickedTime.hour,pickedTime.minute);
+    setState(() => _shopDay!['endAt'] = ended.toIso8601String());
+    await _saveShopDay();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Day ended. Next suggested bill number: ${_shopDay!['nextNumber']}')));
+  }
+  Future<void> _openGeneratedBill(int number) async {
+    if (_shopDay == null || _shopDay!['endAt'] != null) return;
+    final existing = _bills.where((b) => b.number == number.toString()).toList();
+    if (existing.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This bill number is already saved.')));
+      return;
+    }
+    setState(() { _number.text = number.toString(); _amount.clear(); });
+    final amountController = TextEditingController();
+    String mode = _mode;
+    String order = _orderType;
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      title: Text('Bill $number'),
+      content: SizedBox(width: 380, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: amountController, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Bill amount (₹)', border: OutlineInputBorder())),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: mode, decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()), items: _modes.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => mode = v ?? mode)),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: order, decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()), items: const ['Dine In','Takeaway','Delivery'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => order = v ?? order)),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save bill'))],
+    )));
+    final amount = double.tryParse(amountController.text.trim());
+    amountController.dispose();
+    if (saved != true || amount == null || amount <= 0 || !mounted) return;
+    final startAt = DateTime.parse(_shopDay!['startAt'] as String);
+    setState(() {
+      _bills.insert(0, Bill(number: number.toString(), amount: amount, mode: mode,
+        time: _stamp(startAt), orderType: order));
+      _mode = mode; _orderType = order;
+      _shopDay!['nextNumber'] = number + 1;
+    });
+    await _save();
+    await _saveShopDay();
+  }
+  Widget _shopDayPanel() {
+    final active = _shopDay != null && _shopDay!['endAt'] == null;
+    final start = _shopDay == null ? null : DateTime.tryParse(_shopDay!['startAt'] as String);
+    final first = (_shopDay?['startNumber'] as num?)?.toInt() ?? 0;
+    final last = first + 499;
+    final next = (_shopDay?['nextNumber'] as num?)?.toInt() ?? first;
+    return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [Expanded(child: Text('Shop Working Hours', style: Theme.of(context).textTheme.titleLarge)),
+        if (!active) FilledButton.icon(onPressed: _beginShopDay, icon: const Icon(Icons.play_arrow), label: const Text('Day Begin'))
+        else OutlinedButton.icon(onPressed: _endShopDay, icon: const Icon(Icons.stop), label: const Text('Day End'))]),
+      if (_shopDay == null) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Start a shop day to generate bill numbers.'))
+      else ...[
+        Text('Start: ${start == null ? '' : _stamp(start)} • Series: $first–$last'),
+        if (!active) Text('Day ended: ${_shopDay!['endAt']} • Next suggestion: $next'),
+        if (active) ...[
+          const SizedBox(height: 12),
+          LayoutBuilder(builder: (context, constraints) {
+            const gap = 8.0;
+            final width = (constraints.maxWidth - gap * 5) / 6;
+            return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+              itemCount: 500, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 6, crossAxisSpacing: gap, mainAxisSpacing: gap, childAspectRatio: 1.65),
+              itemBuilder: (context, index) {
+                final number = first + index;
+                final bill = _bills.where((b) => b.number == number.toString()).firstOrNull;
+                return SizedBox(width: width, child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(3), backgroundColor: bill == null ? null : const Color(0xFF203C32)),
+                  onPressed: bill == null ? () => _openGeneratedBill(number) : null,
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    FittedBox(child: Text('$number', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    if (bill != null) FittedBox(child: Text('₹${bill.amount.toStringAsFixed(0)}', style: const TextStyle(fontSize: 10))),
+                  ]),
+                ));
+              });
+          }),
+        ],
+      ],
+    ])));
+  }
   Future<void> _addBill() async {
     final n = _number.text.trim(); final a = double.tryParse(_amount.text.trim());
     if (n.isEmpty || a == null || a <= 0) {
@@ -94,7 +218,7 @@ class _DaybookPageState extends State<DaybookPage> {
     if (_bills.any((b) => b.number == n && _isToday(b))) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This bill number already exists today.'))); return;
     }
-    setState(() { _bills.insert(0, Bill(number:n, amount:a, mode:_mode, time:_stamp(_time))); _number.clear(); _amount.clear(); });
+    setState(() { _bills.insert(0, Bill(number:n, amount:a, mode:_mode, time:_stamp(_time), orderType:_orderType)); _number.clear(); _amount.clear(); });
     await _save();
   }
   Future<void> _cancel(Bill bill) async {
@@ -130,6 +254,8 @@ class _DaybookPageState extends State<DaybookPage> {
         child: ConstrainedBox(constraints:const BoxConstraints(maxWidth:900), child: ListView(padding:const EdgeInsets.all(20), children:[
           Text('Restaurant Daybook', style:Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height:16),
+          _shopDayPanel(),
+          const SizedBox(height:12),
           Card(child:Padding(padding:const EdgeInsets.all(16), child:Column(crossAxisAlignment:CrossAxisAlignment.stretch, children:[
             Text('Add bill', style:Theme.of(context).textTheme.titleLarge),
             const SizedBox(height:12),
