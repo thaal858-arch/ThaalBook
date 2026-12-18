@@ -66,6 +66,9 @@ class _DaybookPageState extends State<DaybookPage> {
   Map<String, dynamic>? _shopDay;
   bool _loading = true;
   int _selectedIndex = 0;
+  DateTime _reportDate = DateTime.now();
+  TimeOfDay _reportFrom = const TimeOfDay(hour: 0, minute: 0);
+  TimeOfDay _reportTo = const TimeOfDay(hour: 23, minute: 59);
 
   @override
   void initState() { super.initState(); _load(); }
@@ -295,46 +298,108 @@ class _DaybookPageState extends State<DaybookPage> {
   @override
   void dispose() { _reason.dispose(); super.dispose(); }
 
+  DateTime? _billDateTime(Bill bill) {
+    final direct = DateTime.tryParse(bill.time);
+    if (direct != null) return direct;
+    final match = RegExp(r'^(\\d{4}-\\d{2}-\\d{2})\\s+(\\d{1,2}):(\\d{2})\\s*(AM|PM)$', caseSensitive: false).firstMatch(bill.time.trim());
+    if (match == null) return null;
+    var hour = int.parse(match.group(2)!);
+    final minute = int.parse(match.group(3)!);
+    final period = match.group(4)!.toUpperCase();
+    if (period == 'PM' && hour != 12) hour += 12;
+    if (period == 'AM' && hour == 12) hour = 0;
+    final date = DateTime.tryParse(match.group(1)!);
+    return date == null ? null : DateTime(date.year,date.month,date.day,hour,minute);
+  }
+
+  String _reportDateKey => '${_reportDate.year}-${_reportDate.month.toString().padLeft(2,'0')}-${_reportDate.day.toString().padLeft(2,'0')}';
+  int _minutes(TimeOfDay t) => t.hour * 60 + t.minute;
+
+  Widget _dashboardPage() {
+    return ListView(padding: const EdgeInsets.all(20), children: [
+      Text('Dashboard', style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 20),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        _metric('Total Sales',_sales,Colors.green),
+        _metric('Cash',_modeTotal('Cash'),Colors.green),
+        _metric('UPI',_modeTotal('UPI'),Colors.teal),
+        _metric('Card',_modeTotal('Card'),Colors.blue),
+        _metric('Swiggy',_modeTotal('Swiggy'),Colors.deepOrange),
+        _metric('Zomato',_modeTotal('Zomato'),Colors.red),
+        _metric('Toing',_modeTotal('Toing'),Colors.lightGreen),
+        _countMetric('Total Bills',_todayBillCount,Colors.amber),
+      ]),
+    ]);
+  }
+
+  Widget _daybookPage() => ListView(padding: const EdgeInsets.all(20), children: [
+    Text('Daybook', style: Theme.of(context).textTheme.headlineSmall),
+    const SizedBox(height: 16),
+    _shopDayPanel(),
+  ]);
+
+  Widget _reportsPage() {
+    final from = _minutes(_reportFrom);
+    final to = _minutes(_reportTo);
+    final selected = _bills.where((b) {
+      final dt = _billDateTime(b);
+      if (dt == null || '${dt.year}-${dt.month.toString().padLeft(2,'0')}-${dt.day.toString().padLeft(2,'0')}' != _reportDateKey) return false;
+      final minute = dt.hour * 60 + dt.minute;
+      return minute >= from && minute <= to;
+    }).toList()..sort((a,b) => (_billDateTime(a) ?? DateTime(1900)).compareTo(_billDateTime(b) ?? DateTime(1900)));
+    final total = selected.where((b) => b.status != 'Cancelled').fold<double>(0,(v,b)=>v+b.amount);
+    return ListView(padding: const EdgeInsets.all(20), children: [
+      Text('Reports', style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 16),
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        OutlinedButton.icon(onPressed: () async {
+          final d = await showDatePicker(context: context, initialDate: _reportDate, firstDate: DateTime(2020), lastDate: DateTime(2100));
+          if (d != null && mounted) setState(() => _reportDate = d);
+        }, icon: const Icon(Icons.calendar_month), label: Text(_reportDateKey)),
+        OutlinedButton.icon(onPressed: () async {
+          final t = await showTimePicker(context: context, initialTime: _reportFrom);
+          if (t != null && mounted) setState(() => _reportFrom = t);
+        }, icon: const Icon(Icons.schedule), label: Text('From ${_reportFrom.format(context)}')),
+        OutlinedButton.icon(onPressed: () async {
+          final t = await showTimePicker(context: context, initialTime: _reportTo);
+          if (t != null && mounted) setState(() => _reportTo = t);
+        }, icon: const Icon(Icons.schedule), label: Text('To ${_reportTo.format(context)}')),
+      ]))),
+      const SizedBox(height: 12),
+      Wrap(spacing: 12, runSpacing: 12, children: [
+        _metric('Total Sales',total,Colors.green),
+        _countMetric('Total Bills',selected.length,Colors.amber),
+      ]),
+      const SizedBox(height: 16),
+      Text('Bill Details', style: Theme.of(context).textTheme.titleLarge),
+      if (selected.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No bills found for this date and time range.')),
+      ...selected.map((b) => Card(child: ListTile(
+        leading: CircleAvatar(backgroundColor: _orderTypeColor(b.orderType).withValues(alpha: 0.18), child: Icon(Icons.receipt_long, color: _orderTypeColor(b.orderType))),
+        title: Text('Bill ${b.number}  •  ₹${b.amount.toStringAsFixed(2)}'),
+        subtitle: Text('${_billDateTime(b) == null ? b.time : TimeOfDay.fromDateTime(_billDateTime(b)!).format(context)}  •  ${b.orderType}  •  ${_billPaymentLabel(b)}\\n${b.status}${b.cancelReason.isNotEmpty ? ' • Reason: ${b.cancelReason}' : ''}'),
+        isThreeLine: true,
+      ))),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final todays = _bills.where(_isToday).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('ThaalBook'), actions:[IconButton(tooltip:'Daily closing', icon:const Icon(Icons.summarize_outlined), onPressed:_closing)]),
       body: _loading ? const Center(child:CircularProgressIndicator()) : Row(children: [
         NavigationRail(selectedIndex: _selectedIndex, onDestinationSelected: (i) => setState(() => _selectedIndex = i), labelType: NavigationRailLabelType.all, backgroundColor: const Color(0xFF17231F), destinations: const [
+          NavigationRailDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: Text('Dashboard')),
           NavigationRailDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: Text('Daybook')),
+          NavigationRailDestination(icon: Icon(Icons.assessment_outlined), selectedIcon: Icon(Icons.assessment), label: Text('Reports')),
           NavigationRailDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: Text('Closing Sheet')),
-        ]), const VerticalDivider(width: 1),
-        Expanded(child: _selectedIndex == 0 ? ListView(padding:const EdgeInsets.all(20), children:[
-          Text('Restaurant Daybook', style:Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height:16),
-          _shopDayPanel(),
-          const SizedBox(height:12),
-          const SizedBox(height:12),
-          Wrap(spacing:12, runSpacing:12, children:[
-            _metric('Total Sales',_sales,Colors.green),
-            _metric('Cash',_modeTotal('Cash'),Colors.green),
-            _metric('UPI',_modeTotal('UPI'),Colors.teal),
-            _metric('Card',_modeTotal('Card'),Colors.blue),
-            _metric('Swiggy',_modeTotal('Swiggy'),Colors.deepOrange),
-            _metric('Zomato',_modeTotal('Zomato'),Colors.red),
-            _countMetric('Total Bills',_todayBillCount,Colors.amber),
-          ]),
-          const SizedBox(height:20),
-          Text('Today\'s bills', style:Theme.of(context).textTheme.titleLarge),
-          if(todays.isEmpty) const Padding(padding:EdgeInsets.all(24), child:Text('No bills entered today yet.')),
-          ...todays.map((b)=>Card(child:ListTile(
-            title:Text('Bill ${b.number}  •  ₹${b.amount.toStringAsFixed(2)}'),
-            subtitle:Text('${b.time}  •  ${b.mode}${b.cancelReason.isNotEmpty ? '\nReason: ${b.cancelReason}' : ''}'),
-            isThreeLine:b.cancelReason.isNotEmpty,
-            trailing:Wrap(crossAxisAlignment:WrapCrossAlignment.center, children:[
-              Chip(label:Text(b.status), backgroundColor:b.status=='Cancelled'?Colors.red.shade100:b.status=='Settled'?Colors.green.shade100:Colors.orange.shade100),
-              if(b.status=='Pending') PopupMenuButton<String>(onSelected:(v){if(v=='settle') _settle(b); if(v=='cancel') _cancel(b);}, itemBuilder:(_)=>const [PopupMenuItem(value:'settle',child:Text('Mark settled')),PopupMenuItem(value:'cancel',child:Text('Cancel bill'))]),
-            ]),
-          ))),
-          const SizedBox(height:24),
-          FilledButton.tonalIcon(onPressed:_closing, icon:const Icon(Icons.summarize), label:const Text('View daily closing')),
-        ]) : const ClosingSheetPage()),
+        ]),
+        const VerticalDivider(width: 1),
+        Expanded(child: switch (_selectedIndex) {
+          0 => _dashboardPage(),
+          1 => _daybookPage(),
+          2 => _reportsPage(),
+          _ => const ClosingSheetPage(),
+        }),
       ]),
     );
   }
