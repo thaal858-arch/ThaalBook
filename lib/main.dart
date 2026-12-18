@@ -61,7 +61,7 @@ class _DaybookPageState extends State<DaybookPage> {
   final _amount = TextEditingController();
   final _reason = TextEditingController();
   final List<Bill> _bills = [];
-  final List<String> _modes = ['Cash', 'UPI', 'Card', 'Bank Transfer', 'Credit', 'Others'];
+  final List<String> _modes = ['Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
   String _orderType = 'Dine In';
   DateTime _time = DateTime.now();
@@ -87,7 +87,9 @@ class _DaybookPageState extends State<DaybookPage> {
   String get _today => '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
   bool _isToday(Bill b) => b.time.startsWith(_today);
   String _stamp(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} ${TimeOfDay.fromDateTime(d).format(context)}';
-  double get _sales => _bills.where((b) => _isToday(b) && b.status == 'Settled').fold(0, (s,b) => s+b.amount);
+  double get _sales => _bills.where((b) => _isToday(b) && b.status != 'Cancelled').fold(0, (s,b) => s+b.amount);
+  int get _todayBillCount => _bills.where((b) => _isToday(b) && b.status != 'Cancelled').length;
+  double _modeTotal(String mode) => _bills.where((b) => _isToday(b) && b.status != 'Cancelled' && b.mode.toLowerCase() == mode.toLowerCase()).fold(0, (s,b) => s+b.amount);
   double get _pending => _bills.where((b) => _isToday(b) && b.status == 'Pending').fold(0, (s,b) => s+b.amount);
   double get _cancelled => _bills.where((b) => _isToday(b) && b.status == 'Cancelled').fold(0, (s,b) => s+b.amount);
 
@@ -255,20 +257,14 @@ class _DaybookPageState extends State<DaybookPage> {
           const SizedBox(height:16),
           _shopDayPanel(),
           const SizedBox(height:12),
-          Card(child:Padding(padding:const EdgeInsets.all(16), child:Column(crossAxisAlignment:CrossAxisAlignment.stretch, children:[
-            Text('Add bill', style:Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height:12),
-            Wrap(spacing:12, runSpacing:12, children:[
-              SizedBox(width:180, child:TextField(controller:_number, decoration:const InputDecoration(labelText:'Bill number', border:OutlineInputBorder()))),
-              SizedBox(width:180, child:TextField(controller:_amount, keyboardType:const TextInputType.numberWithOptions(decimal:true), decoration:const InputDecoration(labelText:'Amount (₹)', border:OutlineInputBorder()))),
-              SizedBox(width:190, child:DropdownButtonFormField<String>(initialValue:_mode, isExpanded:true, decoration:const InputDecoration(labelText:'Payment mode', border:OutlineInputBorder()), items:_modes.map((m)=>DropdownMenuItem(value:m,child:Text(m))).toList(), onChanged:(v)=>setState(()=>_mode=v!))),
-              OutlinedButton.icon(onPressed:_pickTime, icon:const Icon(Icons.schedule), label:Text(TimeOfDay.fromDateTime(_time).format(context))),
-            ]),
-            const SizedBox(height:12), Align(alignment:Alignment.centerRight, child:FilledButton.icon(onPressed:_addBill, icon:const Icon(Icons.add), label:const Text('Add bill'))),
-          ]))),
           const SizedBox(height:12),
           Wrap(spacing:12, runSpacing:12, children:[
-            _metric('Settled sales',_sales,Colors.green), _metric('Pending',_pending,Colors.orange), _metric('Cancelled',_cancelled,Colors.red),
+            _metric('Total Sales',_sales,Colors.green),
+            _metric('UPI',_modeTotal('UPI'),Colors.teal),
+            _metric('Card',_modeTotal('Card'),Colors.blue),
+            _metric('Swiggy',_modeTotal('Swiggy'),Colors.deepOrange),
+            _metric('Zomato',_modeTotal('Zomato'),Colors.red),
+            _countMetric('Total Bills',_todayBillCount,Colors.amber),
           ]),
           const SizedBox(height:20),
           Text('Today\'s bills', style:Theme.of(context).textTheme.titleLarge),
@@ -291,6 +287,9 @@ class _DaybookPageState extends State<DaybookPage> {
 
   Widget _metric(String label,double value,Color color) => SizedBox(width:220, child:Card(child:Padding(padding:const EdgeInsets.all(16), child:Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
     Text(label, style:TextStyle(color:color,fontWeight:FontWeight.w600)), const SizedBox(height:6), Text('₹${value.toStringAsFixed(2)}', style:Theme.of(context).textTheme.titleLarge),
+  ]))));
+  Widget _countMetric(String label,int value,Color color) => SizedBox(width:220, child:Card(child:Padding(padding:const EdgeInsets.all(16), child:Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
+    Text(label, style:TextStyle(color:color,fontWeight:FontWeight.w600)), const SizedBox(height:6), Text('$value', style:Theme.of(context).textTheme.titleLarge),
   ]))));
   void _closing() {
     final settled = _bills
