@@ -35,7 +35,7 @@ class ThaalBookApp extends StatelessWidget {
 
 class Bill {
   Bill({required this.number, required this.amount, required this.mode, required this.time,
-    this.status = 'Pending', this.cancelReason = '', this.orderType = 'Dine In', this.payments = const {}});
+    this.status = 'Pending', this.cancelReason = '', this.orderType = 'On Store', this.payments = const {}});
   final String number;
   final double amount;
   final String mode;
@@ -48,7 +48,7 @@ class Bill {
     'time': time, 'status': status, 'cancelReason': cancelReason, 'orderType': orderType};
   factory Bill.fromJson(Map<String, dynamic> j) => Bill(
     number: j['number'], amount: (j['amount'] as num).toDouble(), mode: j['mode'],
-    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'Dine In', payments: (j['payments'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {});
+    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'On Store', payments: (j['payments'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {});
 }
 
 class DaybookPage extends StatefulWidget {
@@ -64,7 +64,7 @@ class _DaybookPageState extends State<DaybookPage> {
   final List<Bill> _bills = [];
   final List<String> _modes = ['Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
-  String _orderType = 'Dine In';
+  String _orderType = 'On Store';
   DateTime _time = DateTime.now();
   Map<String, dynamic>? _shopDay;
   bool _loading = true;
@@ -171,7 +171,7 @@ class _DaybookPageState extends State<DaybookPage> {
           }),
         ],
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(initialValue: order, decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()), items: const ['Dine In','Takeaway','Delivery'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => order = v ?? order)),
+        DropdownButtonFormField<String>(initialValue: order, decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()), items: const ['On Store','Swiggy','Zomato','Toing'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => order = v ?? order)),
       ]))),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save bill'))],
