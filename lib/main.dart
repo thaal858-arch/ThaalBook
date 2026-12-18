@@ -20,21 +20,21 @@ class ThaalBookApp extends StatelessWidget {
       brightness: Brightness.dark,
       colorScheme: const ColorScheme(
         brightness: Brightness.dark,
-        primary: Color(0xFFB69CFF),
-        onPrimary: Color(0xFF21143B),
-        secondary: Color(0xFF63D8E8),
-        onSecondary: Color(0xFF082A32),
+        primary: Color(0xFF4DA3FF),
+        onPrimary: Color(0xFF001A33),
+        secondary: Color(0xFF4DA3FF),
+        onSecondary: Color(0xFF001A33),
         error: Color(0xFFFF6B8A),
         onError: Color(0xFF310909),
-        surface: Color(0xFF1B1D2B),
-        onSurface: Color(0xFFF1EEFA),
-        surfaceContainerLowest: Color(0xFF11121D),
-        surfaceContainerLow: Color(0xFF1A1C2A),
-        surfaceContainer: Color(0xFF222438),
-        surfaceContainerHigh: Color(0xFF2C2D45),
-        surfaceContainerHighest: Color(0xFF393A55),
-        outline: Color(0xFF77718F),
-        outlineVariant: Color(0xFF48445F),
+        surface: Color(0xFF080808),
+        onSurface: Color(0xFFF5F5F5),
+        surfaceContainerLowest: Color(0xFF000000),
+        surfaceContainerLow: Color(0xFF0A0A0A),
+        surfaceContainer: Color(0xFF101010),
+        surfaceContainerHigh: Color(0xFF181818),
+        surfaceContainerHighest: Color(0xFF202020),
+        outline: Color(0xFF555555),
+        outlineVariant: Color(0xFF333333),
         shadow: Colors.black,
         scrim: Colors.black,
         inverseSurface: Color(0xFFE7F2ED),
@@ -43,55 +43,55 @@ class ThaalBookApp extends StatelessWidget {
         tertiary: Color(0xFFFFB86B),
         onTertiary: Color(0xFF39200A),
       ),
-      scaffoldBackgroundColor: const Color(0xFF11121D),
-      canvasColor: const Color(0xFF11121D),
+      scaffoldBackgroundColor: const Color(0xFF000000),
+      canvasColor: const Color(0xFF000000),
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0xFF171827),
-        foregroundColor: Color(0xFFF1EEFA),
+        backgroundColor: Color(0xFF050505),
+        foregroundColor: Color(0xFFF5F5F5),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xF2222336),
+        backgroundColor: const Color(0xFF101010),
         surfaceTintColor: Colors.transparent,
         elevation: 24,
         shadowColor: Colors.black54,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: Color(0x667D6CE0), width: 1),
+          side: const BorderSide(color: Color(0xFF333333), width: 1),
         ),
         titleTextStyle: const TextStyle(color: Color(0xFFF3F0FF), fontSize: 21, fontWeight: FontWeight.w600),
         contentTextStyle: const TextStyle(color: Color(0xFFD7D3E8), fontSize: 14),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: const Color(0xFF151625).withValues(alpha: 0.78),
+        fillColor: const Color(0xFF111111),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        labelStyle: const TextStyle(color: Color(0xFFC8C1E0)),
-        hintStyle: const TextStyle(color: Color(0xFF9690AD)),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF5A5575))),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF5A5575))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFB69CFF), width: 1.6)),
+        labelStyle: const TextStyle(color: Color(0xFFE0E0E0)),
+        hintStyle: const TextStyle(color: Color(0xFF888888)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF444444))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF444444))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF4DA3FF), width: 1.6)),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xCC202236),
+        color: const Color(0xFF101010),
         surfaceTintColor: Colors.transparent,
         elevation: 5,
         shadowColor: Colors.black26,
         margin: const EdgeInsets.symmetric(vertical: 5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0x334F4A78))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF292929))),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFFB69CFF), foregroundColor: const Color(0xFF25183F),
+        backgroundColor: const Color(0xFF4DA3FF), foregroundColor: const Color(0xFF25183F),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14))),
       filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
-        backgroundColor: const Color(0xFFB69CFF), foregroundColor: const Color(0xFF25183F),
+        backgroundColor: const Color(0xFF4DA3FF), foregroundColor: const Color(0xFF25183F),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13))),
       textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(
         foregroundColor: const Color(0xFFD1BEFF), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: const Color(0xFF39305C), contentTextStyle: const TextStyle(color: Color(0xFFF3F0FF)),
+        backgroundColor: const Color(0xFF202020), contentTextStyle: const TextStyle(color: Color(0xFFF3F0FF)),
         behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
       dividerTheme: const DividerThemeData(color: Color(0x444F4A78), thickness: 1),
     ),
@@ -332,7 +332,13 @@ class _DaybookPageState extends State<DaybookPage> {
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.all(3),
                     foregroundColor: orderColor,
-                    backgroundColor: bill == null ? null : orderColor.withValues(alpha: 0.18),
+                    backgroundColor: bill == null ? const Color(0xFF080808) : switch (bill.orderType) {
+                       'On Store' => const Color(0xFF073A3A),
+                       'Swiggy' => const Color(0xFF403000),
+                       'Zomato' => const Color(0xFF420F16),
+                       'Toing' => const Color(0xFF10351C),
+                       _ => const Color(0xFF151515),
+                     },
                     side: BorderSide(color: bill == null ? const Color(0xFF66716C) : orderColor, width: bill == null ? 1 : 1.5),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                   onPressed: bill == null ? () => _openGeneratedBill(number) : null,
@@ -429,7 +435,13 @@ class _DaybookPageState extends State<DaybookPage> {
       Text('Bill Details', style: Theme.of(context).textTheme.titleLarge),
       if (selected.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Text('No bills found for this date and time range.')),
       ...selected.map((b) => Card(child: ListTile(
-        leading: CircleAvatar(backgroundColor: _orderTypeColor(b.orderType).withValues(alpha: 0.18), child: Icon(Icons.receipt_long, color: _orderTypeColor(b.orderType))),
+        leading: CircleAvatar(backgroundColor: switch (b.orderType) {
+           'On Store' => const Color(0xFF073A3A),
+           'Swiggy' => const Color(0xFF403000),
+           'Zomato' => const Color(0xFF420F16),
+           'Toing' => const Color(0xFF10351C),
+           _ => const Color(0xFF202020),
+         }, child: Icon(Icons.receipt_long, color: _orderTypeColor(b.orderType))),
         title: Text('Bill ${b.number}  •  ₹${b.amount.toStringAsFixed(2)}'),
         subtitle: Text('${_billDateTime(b) == null ? b.time : TimeOfDay.fromDateTime(_billDateTime(b)!).format(context)}  •  ${b.orderType}  •  ${_billPaymentLabel(b)}\\nBill Entry'),
         isThreeLine: true,
@@ -442,7 +454,7 @@ class _DaybookPageState extends State<DaybookPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('ThaalBook'), actions:[IconButton(tooltip:'Daily closing', icon:const Icon(Icons.summarize_outlined), onPressed:_closing)]),
       body: _loading ? const Center(child:CircularProgressIndicator()) : Row(children: [
-        NavigationRail(selectedIndex: _selectedIndex, onDestinationSelected: (i) => setState(() => _selectedIndex = i), labelType: NavigationRailLabelType.all, backgroundColor: const Color(0xFF17231F), destinations: const [
+        NavigationRail(selectedIndex: _selectedIndex, onDestinationSelected: (i) => setState(() => _selectedIndex = i), labelType: NavigationRailLabelType.all, backgroundColor: const Color(0xFF050505), destinations: const [
           NavigationRailDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: Text('Dashboard')),
           NavigationRailDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: Text('Daybook')),
           NavigationRailDestination(icon: Icon(Icons.assessment_outlined), selectedIcon: Icon(Icons.assessment), label: Text('Reports')),
@@ -517,7 +529,7 @@ class _DaybookPageState extends State<DaybookPage> {
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: const Color(0xFF1B2925),
+        backgroundColor: const Color(0xFF101010),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
@@ -820,18 +832,18 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
       onSubmitted:(_)=>_advanceFocus(c),
       keyboardType:text?TextInputType.text:const TextInputType.numberWithOptions(decimal:true),
       decoration:InputDecoration(labelText:label+' *',border:const OutlineInputBorder(),filled:true,
-        fillColor:const Color(0xFF202F2A),prefixText:text?null:'₹ ',
+        fillColor:const Color(0xFF111111),prefixText:text?null:'₹ ',
         contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:16))),
   );
 
   Widget _result(String label,double amount,{bool highlight=false})=>Container(
     width:double.infinity,height:68,padding:const EdgeInsets.symmetric(horizontal:13,vertical:9),
     alignment:Alignment.centerLeft,
-    decoration:BoxDecoration(color:highlight?const Color(0xFF203C32):const Color(0xFF1B2925),
-      borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF344740))),
+    decoration:BoxDecoration(color:highlight?const Color(0xFF171717):const Color(0xFF101010),
+      borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF333333))),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,
       children:[Text(label,maxLines:1,overflow:TextOverflow.ellipsis,
-        style:const TextStyle(color:Color(0xFFB8C8C1),fontSize:11)),const SizedBox(height:3),
+        style:const TextStyle(color:Color(0xFFAAAAAA),fontSize:11)),const SizedBox(height:3),
         Text(money(amount),maxLines:1,overflow:TextOverflow.ellipsis,
           style:TextStyle(fontSize:highlight?16:14,fontWeight:FontWeight.w700,color:const Color(0xFFE7F0EC)))]),
   );
@@ -840,7 +852,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     margin:const EdgeInsets.only(bottom:10),
     child:Padding(padding:const EdgeInsets.all(14),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(title,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC))),
+        Text(title,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700,color:Color(0xFFF5F5F5))),
         const SizedBox(height:11),
         LayoutBuilder(builder:(context,constraints){
           const spacing=10.0;
@@ -894,7 +906,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
       (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     if (!mounted) return;
     await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      backgroundColor: const Color(0xFF1B2925),
+      backgroundColor: const Color(0xFF101010),
       title: const Text('Closing History'),
       content: SizedBox(width: 620, height: 440,
         child: history.isEmpty ? const Center(child: Text('No saved closing records yet.')) :
@@ -914,7 +926,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
               isThreeLine: true,
               trailing: Text((item['status'] ?? '').toString()),
               onTap: () => showDialog<void>(context: ctx, builder: (detailCtx) => AlertDialog(
-                backgroundColor: const Color(0xFF1B2925),
+                backgroundColor: const Color(0xFF101010),
                 title: Text('Closing • ' + (item['date'] ?? '').toString()),
                 content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -1022,7 +1034,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     return ListView(padding:const EdgeInsets.all(14),children:[
       Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,
         spacing:8,runSpacing:8,children:[
-          const Text('Daily Sales & Cash Closing',style:TextStyle(fontSize:22,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC))),
+          const Text('Daily Sales & Cash Closing',style:TextStyle(fontSize:22,fontWeight:FontWeight.w700,color:Color(0xFFF5F5F5))),
           Wrap(spacing:8,runSpacing:8,children:[
             OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text(_dateKey)),
             OutlinedButton.icon(onPressed:_showHistory,icon:const Icon(Icons.history),label:const Text('History')),
@@ -1030,7 +1042,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
           ]),
         ]),
       const Padding(padding:EdgeInsets.only(top:4,bottom:10),
-        child:Text('* Manual entry required  •  Calculated fields update automatically',style:TextStyle(fontSize:12,color:Color(0xFFB8C8C1)))),
+        child:Text('* Manual entry required  •  Calculated fields update automatically',style:TextStyle(fontSize:12,color:Color(0xFFAAAAAA)))),
       _section('OUTLET DETAILS',[_input('Outlet / Branch',_branch,text:true)]),
       _section('SALES SUMMARY',[_input('Gross Sales',_gross),_input('Adjusted Bill',_adjustment),_result('Net Sales',_net,highlight:true)]),
       _section('COLLECTIONS',[_input('Zomato',_zomato),_input('Swiggy',_swiggy),_input('Toing',_toing),_input('PhonePe',_phonePe),_input('Card',_card),_result('Total Digital Collection',_digital,highlight:true)]),
