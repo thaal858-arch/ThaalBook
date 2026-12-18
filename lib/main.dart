@@ -454,6 +454,35 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     _phonePe=TextEditingController(),_card=TextEditingController(),_expenses=TextEditingController(),
     _opening=TextEditingController(),_actual=TextEditingController();
   late final List<TextEditingController> _fields=[_branch,_gross,_adjustment,_zomato,_swiggy,_toing,_phonePe,_card,_expenses,_opening,_actual];
+  final Map<TextEditingController,FocusNode> _fieldFocus={
+    _gross:FocusNode(debugLabel:'Gross Sales'),
+    _adjustment:FocusNode(debugLabel:'Adjusted Bill'),
+    _zomato:FocusNode(debugLabel:'Zomato'),
+    _swiggy:FocusNode(debugLabel:'Swiggy'),
+    _toing:FocusNode(debugLabel:'Toing'),
+    _phonePe:FocusNode(debugLabel:'PhonePe'),
+    _card:FocusNode(debugLabel:'Card'),
+    _expenses:FocusNode(debugLabel:'Cash Expenses'),
+    _opening:FocusNode(debugLabel:'Opening Balance'),
+    _actual:FocusNode(debugLabel:'Actual Cash'),
+    _branch:FocusNode(debugLabel:'Outlet / Branch'),
+  };
+  final FocusNode _pdfFocus=FocusNode(debugLabel:'Save PDF');
+  final List<TextEditingController> _keyboardOrder=[];
+  void _advanceFocus(TextEditingController current){
+    const order=['gross','adjustment','zomato','swiggy','toing','phonePe','card','expenses','opening','actual','branch'];
+    final controllers=<String,TextEditingController>{
+      'gross':_gross,'adjustment':_adjustment,'zomato':_zomato,'swiggy':_swiggy,
+      'toing':_toing,'phonePe':_phonePe,'card':_card,'expenses':_expenses,
+      'opening':_opening,'actual':_actual,'branch':_branch,
+    };
+    final index=order.indexWhere((key)=>identical(controllers[key],current));
+    if(index>=0&&index<order.length-1){
+      _fieldFocus[controllers[order[index+1]]]?.requestFocus();
+    }else{
+      _pdfFocus.requestFocus();
+    }
+  }
   bool _loading=true;
   String get _dateKey=>_date.year.toString()+'-'+_date.month.toString().padLeft(2,'0')+'-'+_date.day.toString().padLeft(2,'0');
   double v(TextEditingController c)=>double.tryParse(c.text.trim())??0;
@@ -488,7 +517,12 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
   }
   Widget _input(String label,TextEditingController c,{bool text=false})=>SizedBox(
     width:double.infinity,height:58,
-    child:TextField(controller:c,
+    child:TextField(
+      controller:c,
+      focusNode:_fieldFocus[c],
+      autofocus:identical(c,_gross),
+      textInputAction:TextInputAction.next,
+      onSubmitted:(_)=>_advanceFocus(c),
       keyboardType:text?TextInputType.text:const TextInputType.numberWithOptions(decimal:true),
       decoration:InputDecoration(labelText:label+' *',border:const OutlineInputBorder(),filled:true,
         fillColor:const Color(0xFF202F2A),prefixText:text?null:'₹ ',
@@ -681,7 +715,12 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     await _clearAfterSave();
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Closing saved and PDF created: ' + filePath)));
   }
-  @override void dispose(){for(final c in _fields){c.removeListener(_changed);c.dispose();}super.dispose();}
+  @override void dispose(){
+    for(final c in _fields){c.removeListener(_changed);c.dispose();}
+    for(final node in _fieldFocus.values){node.dispose();}
+    _pdfFocus.dispose();
+    super.dispose();
+  }
   @override Widget build(BuildContext context){
     if(_loading)return const Center(child:CircularProgressIndicator());
     final status=_difference.abs()<0.005?'BALANCED':_difference>0?'CASH EXCESS':'CASH SHORT';
@@ -692,7 +731,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
           Wrap(spacing:8,runSpacing:8,children:[
             OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text(_dateKey)),
             OutlinedButton.icon(onPressed:_showHistory,icon:const Icon(Icons.history),label:const Text('History')),
-            FilledButton.icon(onPressed:_pdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Save PDF')),
+            FilledButton.icon(focusNode:_pdfFocus,onPressed:_pdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Save PDF')),
           ]),
         ]),
       const Padding(padding:EdgeInsets.only(top:4,bottom:10),
