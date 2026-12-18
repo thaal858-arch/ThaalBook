@@ -217,6 +217,22 @@ class _DaybookPageState extends State<DaybookPage> {
     await _save();
     await _saveShopDay();
   }
+  String _billPaymentLabel(Bill bill) {
+    if (bill.orderType != 'On Store') return bill.orderType;
+    if (bill.payments.isEmpty) return bill.mode;
+    return bill.payments.entries.map((e) => '${e.key}: ₹${e.value.toStringAsFixed(0)}').join(' + ');
+  }
+
+  Color _orderTypeColor(String orderType) {
+    switch (orderType) {
+      case 'On Store': return const Color(0xFF36CFC9);
+      case 'Swiggy': return const Color(0xFFFFC247);
+      case 'Zomato': return const Color(0xFFFF5B5B);
+      case 'Toing': return const Color(0xFF55C878);
+      default: return Theme.of(context).colorScheme.primary;
+    }
+  }
+
   Widget _shopDayPanel() {
     final active = _shopDay != null && _shopDay!['endAt'] == null;
     final start = _shopDay == null ? null : DateTime.tryParse(_shopDay!['startAt'] as String);
@@ -241,12 +257,21 @@ class _DaybookPageState extends State<DaybookPage> {
               itemBuilder: (context, index) {
                 final number = first + index;
                 final bill = _bills.where((b) => b.number == number.toString()).firstOrNull;
+                final orderColor = bill == null ? const Color(0xFF9AA6A1) : _orderTypeColor(bill.orderType);
                 return SizedBox(width: width, child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(3), backgroundColor: bill == null ? null : const Color(0xFF203C32), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.all(3),
+                    foregroundColor: orderColor,
+                    backgroundColor: bill == null ? null : orderColor.withValues(alpha: 0.18),
+                    side: BorderSide(color: bill == null ? const Color(0xFF66716C) : orderColor, width: bill == null ? 1 : 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                   onPressed: bill == null ? () => _openGeneratedBill(number) : null,
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     FittedBox(child: Text('$number', style: const TextStyle(fontWeight: FontWeight.w700))),
-                    if (bill != null) FittedBox(child: Text('₹${bill.amount.toStringAsFixed(0)}', style: const TextStyle(fontSize: 10))),
+                    if (bill != null) ...[
+                      FittedBox(child: Text('₹${bill.amount.toStringAsFixed(0)}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
+                      FittedBox(child: Text(_billPaymentLabel(bill), style: const TextStyle(fontSize: 9), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    ],
                   ]),
                 ));
               });
