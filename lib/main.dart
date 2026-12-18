@@ -646,6 +646,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
       ]),
     ));
     final location = await getSaveLocation(suggestedName: 'ThaalBook_Closing_' + _dateKey + '.pdf');
+    if (location == null) return;
     final filePath = location.path;
     await File(filePath).writeAsBytes(await doc.save());
     await _addToHistory(entry);
