@@ -35,7 +35,7 @@ class ThaalBookApp extends StatelessWidget {
 
 class Bill {
   Bill({required this.number, required this.amount, required this.mode, required this.time,
-    this.status = 'Pending', this.cancelReason = '', this.orderType = 'Dine In'});
+    this.status = 'Pending', this.cancelReason = '', this.orderType = 'Dine In', this.payments = const {}});
   final String number;
   final double amount;
   final String mode;
@@ -43,11 +43,12 @@ class Bill {
   String status;
   String cancelReason;
   String orderType;
-  Map<String, dynamic> toJson() => {'number': number, 'amount': amount, 'mode': mode,
+  Map<String, double> payments;
+  Map<String, dynamic> toJson() => {'number': number, 'amount': amount, 'mode': mode, 'payments': payments,
     'time': time, 'status': status, 'cancelReason': cancelReason, 'orderType': orderType};
   factory Bill.fromJson(Map<String, dynamic> j) => Bill(
     number: j['number'], amount: (j['amount'] as num).toDouble(), mode: j['mode'],
-    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'Dine In');
+    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'Dine In', payments: (j['payments'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {});
 }
 
 class DaybookPage extends StatefulWidget {
@@ -89,7 +90,7 @@ class _DaybookPageState extends State<DaybookPage> {
   String _stamp(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} ${TimeOfDay.fromDateTime(d).format(context)}';
   double get _sales => _bills.where((b) => _isToday(b) && b.status != 'Cancelled').fold(0, (s,b) => s+b.amount);
   int get _todayBillCount => _bills.where((b) => _isToday(b) && b.status != 'Cancelled').length;
-  double _modeTotal(String mode) => _bills.where((b) => _isToday(b) && b.status != 'Cancelled' && b.mode.toLowerCase() == mode.toLowerCase()).fold(0, (s,b) => s+b.amount);
+  double _modeTotal(String mode) => _bills.where((b) => _isToday(b) && b.status != 'Cancelled').fold(0, (sum,b) => sum + (b.payments.isEmpty ? (b.mode.toLowerCase() == mode.toLowerCase() ? b.amount : 0) : (b.payments[mode] ?? 0)));
   double get _pending => _bills.where((b) => _isToday(b) && b.status == 'Pending').fold(0, (s,b) => s+b.amount);
   double get _cancelled => _bills.where((b) => _isToday(b) && b.status == 'Cancelled').fold(0, (s,b) => s+b.amount);
 
@@ -146,27 +147,58 @@ class _DaybookPageState extends State<DaybookPage> {
     }
     setState(() { _number.text = number.toString(); _amount.clear(); });
     final amountController = TextEditingController();
-    String mode = _mode;
+    final paymentControllers = <String, TextEditingController>{'Cash': TextEditingController(), 'UPI': TextEditingController()};
     String order = _orderType;
+    bool splitPayment = false;
+    String mode = _mode;
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: Text('Bill $number'),
-      content: SizedBox(width: 380, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: amountController, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Bill amount (₹)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(initialValue: mode, decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()), items: _modes.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => mode = v ?? mode)),
+        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Split payment (e.g. Cash + UPI)'), value: splitPayment, onChanged: (v) => refresh(() => splitPayment = v)),
+        if (!splitPayment) DropdownButtonFormField<String>(initialValue: mode, decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()), items: _modes.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => mode = v ?? mode)),
+        if (splitPayment) ...[
+          for (final method in ['Cash','UPI','Card','Swiggy','Zomato','Bank Transfer','Credit','Others'])
+            Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(
+              controller: paymentControllers.putIfAbsent(method, () => TextEditingController()),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(labelText: '$method amount (₹)', border: const OutlineInputBorder()))),
+          Builder(builder: (_) {
+            final paid = paymentControllers.values.fold<double>(0, (sum,c) => sum + (double.tryParse(c.text.trim()) ?? 0));
+            final total = double.tryParse(amountController.text.trim()) ?? 0;
+            return Align(alignment: Alignment.centerLeft, child: Text('Allocated: ₹${paid.toStringAsFixed(2)} / ₹${total.toStringAsFixed(2)}'));
+          }),
+        ],
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(initialValue: order, decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()), items: const ['Dine In','Takeaway','Delivery'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => order = v ?? order)),
-      ])),
+      ]))),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save bill'))],
     )));
     final amount = double.tryParse(amountController.text.trim());
+    final paymentBreakdown = <String,double>{};
+    if (splitPayment) {
+      for (final entry in paymentControllers.entries) {
+        final value = double.tryParse(entry.value.text.trim()) ?? 0;
+        if (value > 0) paymentBreakdown[entry.key] = value;
+      }
+    } else if (amount != null) {
+      paymentBreakdown[mode] = amount;
+    }
+    for (final c in paymentControllers.values) { c.dispose(); }
     amountController.dispose();
+    final allocated = paymentBreakdown.values.fold<double>(0, (a,b) => a+b);
     if (saved != true || amount == null || amount <= 0 || !mounted) return;
+    if (splitPayment && (paymentBreakdown.isEmpty || (allocated - amount).abs() > 0.009)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment amounts must add up to the bill amount.')));
+      return;
+    }
+    mode = paymentBreakdown.keys.first;
     final startAt = DateTime.parse(_shopDay!['startAt'] as String);
     setState(() {
       _bills.insert(0, Bill(number: number.toString(), amount: amount, mode: mode,
-        time: _stamp(startAt), orderType: order));
+        time: _stamp(startAt), orderType: order, payments: paymentBreakdown));
       _mode = mode; _orderType = order;
       _shopDay!['nextNumber'] = number + 1;
     });
