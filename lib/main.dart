@@ -445,12 +445,17 @@ class _DaybookPageState extends State<DaybookPage> {
           NavigationRailDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: Text('Closing Sheet')),
         ]),
         const VerticalDivider(width: 1),
-        Expanded(child: switch (_selectedIndex) {
-          0 => _dashboardPage(),
-          1 => _daybookPage(),
-          2 => _reportsPage(),
-          _ => const ClosingSheetPage(),
-        }),
+        Expanded(
+          child: IndexedStack(
+            index: _selectedIndex,
+            children: [
+              _dashboardPage(),
+              _daybookPage(),
+              _reportsPage(),
+              const ClosingSheetPage(),
+            ],
+          ),
+        ),
       ]),
     );
   }
@@ -816,7 +821,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
   );
 
   Widget _result(String label,double amount,{bool highlight=false})=>Container(
-    width:double.infinity,height:58,padding:const EdgeInsets.symmetric(horizontal:13,vertical:8),
+    width:double.infinity,height:68,padding:const EdgeInsets.symmetric(horizontal:13,vertical:9),
     alignment:Alignment.centerLeft,
     decoration:BoxDecoration(color:highlight?const Color(0xFF203C32):const Color(0xFF1B2925),
       borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF344740))),
