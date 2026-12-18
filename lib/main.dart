@@ -710,4 +710,3 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     ]);
   }
 }
-}
