@@ -212,7 +212,7 @@ class _DaybookPageState extends State<DaybookPage> {
     final paymentControllers = <String, TextEditingController>{};
     String order = _orderType;
     bool splitPayment = false;
-    String mode = _mode;
+    String mode = _modes.contains(_mode) ? _mode : 'Cash';
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: Text('Bill $number'),
       content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -220,13 +220,13 @@ class _DaybookPageState extends State<DaybookPage> {
           initialValue: order,
           decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()),
           items: const ['On Store','Swiggy','Zomato','Toing'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-          onChanged: (v) => refresh(() { order = v ?? order; splitPayment = false; })),
+          onChanged: (v) => refresh(() {\n            order = v ?? order;\n            splitPayment = false;\n            mode = order == 'On Store' ? 'Cash' : 'Online Paid';\n          })),
         const SizedBox(height: 12),
         TextField(controller: amountController, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Bill amount (₹)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         if (order == 'On Store') ...[
           DropdownButtonFormField<String>(
-            initialValue: mode,
+            initialValue: const ['Cash','UPI','Card','Bank Transfer','Credit','Others'].contains(mode) ? mode : 'Cash',
             decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()),
             items: const ['Cash','UPI','Card','Bank Transfer','Credit','Others'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
             onChanged: (v) => refresh(() => mode = v ?? mode)),
