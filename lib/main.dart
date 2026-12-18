@@ -462,7 +462,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
   double get _cashSales=>_net-_digital;
   double get _expected=>v(_opening)+_cashSales-v(_expenses);
   double get _difference=>v(_actual)-_expected;
-  String money(double n)=>'₹'+n.toStringAsFixed(2);
+  String money(double n)=>'Rs. '+n.toStringAsFixed(2);
   @override void initState(){super.initState();for(final c in _fields){c.addListener(_changed);}_load();}
   Future<void> _load() async {
     final p=await SharedPreferences.getInstance();final raw=p.getString('closing_sheet_'+_dateKey);
