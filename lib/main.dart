@@ -143,38 +143,54 @@ class _DaybookPageState extends State<DaybookPage> {
       return;
     }
     final amountController = TextEditingController();
-    final paymentControllers = <String, TextEditingController>{'Cash': TextEditingController(), 'UPI': TextEditingController()};
+    final paymentControllers = <String, TextEditingController>{};
     String order = _orderType;
     bool splitPayment = false;
     String mode = _mode;
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: Text('Bill $number'),
-      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        DropdownButtonFormField<String>(
+          initialValue: order,
+          decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()),
+          items: const ['On Store','Swiggy','Zomato','Toing'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+          onChanged: (v) => refresh(() { order = v ?? order; splitPayment = false; })),
+        const SizedBox(height: 12),
         TextField(controller: amountController, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Bill amount (₹)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
-        SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Split payment (e.g. Cash + UPI)'), value: splitPayment, onChanged: (v) => refresh(() => splitPayment = v)),
-        if (!splitPayment) DropdownButtonFormField<String>(initialValue: mode, decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()), items: _modes.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => mode = v ?? mode)),
-        if (splitPayment) ...[
-          for (final method in ['Cash','UPI','Card','Swiggy','Zomato','Bank Transfer','Credit','Others'])
-            Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(
-              controller: paymentControllers.putIfAbsent(method, () => TextEditingController()),
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: '$method amount (₹)', border: const OutlineInputBorder()))),
-          Builder(builder: (_) {
-            final paid = paymentControllers.values.fold<double>(0, (sum,c) => sum + (double.tryParse(c.text.trim()) ?? 0));
-            final total = double.tryParse(amountController.text.trim()) ?? 0;
-            return Align(alignment: Alignment.centerLeft, child: Text('Allocated: ₹${paid.toStringAsFixed(2)} / ₹${total.toStringAsFixed(2)}'));
-          }),
-        ],
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(initialValue: order, decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()), items: const ['On Store','Swiggy','Zomato','Toing'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(), onChanged: (v) => refresh(() => order = v ?? order)),
+        if (order == 'On Store') ...[
+          DropdownButtonFormField<String>(
+            initialValue: mode,
+            decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()),
+            items: const ['Cash','UPI','Card','Bank Transfer','Credit','Others'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+            onChanged: (v) => refresh(() => mode = v ?? mode)),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Split payment (e.g. Cash + UPI)'),
+            value: splitPayment,
+            onChanged: (v) => refresh(() => splitPayment = v)),
+          if (splitPayment) ...[
+            for (final method in const ['Cash','UPI','Card','Bank Transfer','Credit','Others'])
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(
+                controller: paymentControllers.putIfAbsent(method, () => TextEditingController()),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(labelText: '$method amount (₹)', border: const OutlineInputBorder()))),
+          ],
+        ] else Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
+          child: const Row(children: [Icon(Icons.lock_outline), SizedBox(width: 8), Expanded(child: Text('Online Paid • Payment method is managed by the platform.'))])),
       ]))),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save bill'))],
     )));
     final amount = double.tryParse(amountController.text.trim());
     final paymentBreakdown = <String,double>{};
-    if (splitPayment) {
+    if (order != 'On Store') {
+      paymentBreakdown[order] = amount ?? 0;
+      mode = 'Online Paid';
+    } else if (splitPayment) {
       for (final entry in paymentControllers.entries) {
         final value = double.tryParse(entry.value.text.trim()) ?? 0;
         if (value > 0) paymentBreakdown[entry.key] = value;
@@ -186,11 +202,11 @@ class _DaybookPageState extends State<DaybookPage> {
     amountController.dispose();
     final allocated = paymentBreakdown.values.fold<double>(0, (a,b) => a+b);
     if (saved != true || amount == null || amount <= 0 || !mounted) return;
-    if (splitPayment && (paymentBreakdown.isEmpty || (allocated - amount).abs() > 0.009)) {
+    if (order == 'On Store' && splitPayment && (paymentBreakdown.isEmpty || (allocated - amount).abs() > 0.009)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment amounts must add up to the bill amount.')));
       return;
     }
-    mode = paymentBreakdown.keys.first;
+    if (order == 'On Store' && splitPayment) mode = paymentBreakdown.keys.join(' + ');
     final startAt = DateTime.parse(_shopDay!['startAt'] as String);
     setState(() {
       _bills.insert(0, Bill(number: number.toString(), amount: amount, mode: mode,
