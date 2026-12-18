@@ -131,6 +131,7 @@ class _DaybookPageState extends State<DaybookPage> {
   Map<String, dynamic>? _shopDay;
   bool _loading = true;
   int _selectedIndex = 0;
+  String _billSearch = '';
   DateTime _reportDate = DateTime.now();
   TimeOfDay _reportFrom = const TimeOfDay(hour: 0, minute: 0);
   TimeOfDay _reportTo = const TimeOfDay(hour: 23, minute: 59);
@@ -319,13 +320,33 @@ class _DaybookPageState extends State<DaybookPage> {
         if (!active) Text('Day ended: ${_shopDay!['endAt']} • Next suggestion: $next'),
         if (active) ...[
           const SizedBox(height: 12),
+          TextField(
+            keyboardType: TextInputType.number,
+            onChanged: (value) => setState(() => _billSearch = value.trim()),
+            decoration: InputDecoration(
+              hintText: 'Search bill number...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _billSearch.isEmpty ? null : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() => _billSearch = ''),
+              ),
+              filled: true,
+              fillColor: const Color(0xFF111111),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          const SizedBox(height: 12),
           LayoutBuilder(builder: (context, constraints) {
+            final visibleNumbers = List<int>.generate(500, (i) => first + i)
+                .where((number) => number.toString().contains(_billSearch))
+                .toList();
             const gap = 8.0;
             final width = (constraints.maxWidth - gap * 5) / 6;
             return GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-              itemCount: 500, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 8, crossAxisSpacing: gap, mainAxisSpacing: gap, childAspectRatio: 1.15),
+              itemCount: visibleNumbers.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 8, crossAxisSpacing: gap, mainAxisSpacing: gap, childAspectRatio: 1.15),
               itemBuilder: (context, index) {
-                final number = first + index;
+                final number = visibleNumbers[index];
                 final bill = _bills.where((b) => b.number == number.toString()).firstOrNull;
                 final orderColor = bill == null ? const Color(0xFF9AA6A1) : _orderTypeColor(bill.orderType);
                 return SizedBox(width: width, child: OutlinedButton(
@@ -343,10 +364,10 @@ class _DaybookPageState extends State<DaybookPage> {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                   onPressed: bill == null ? () => _openGeneratedBill(number) : null,
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    FittedBox(child: Text('$number', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    FittedBox(fit: BoxFit.scaleDown, child: Text('$number', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFFFFFFFF), letterSpacing: 0.3))),
                     if (bill != null) ...[
-                      FittedBox(child: Text('₹${bill.amount.toStringAsFixed(0)}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
-                      FittedBox(child: Text(_billPaymentLabel(bill), style: const TextStyle(fontSize: 9), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                      FittedBox(fit: BoxFit.scaleDown, child: Text('₹${bill.amount.toStringAsFixed(0)}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFFFFFFFF)))),
+                      FittedBox(fit: BoxFit.scaleDown, child: Text(_billPaymentLabel(bill), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFEAEAEA)), maxLines: 1, overflow: TextOverflow.ellipsis)),
                     ],
                   ]),
                 ));
