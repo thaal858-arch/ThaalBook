@@ -58,7 +58,6 @@ class DaybookPage extends StatefulWidget {
 }
 
 class _DaybookPageState extends State<DaybookPage> {
-  final _reason = TextEditingController();
   final List<Bill> _bills = [];
   final List<String> _modes = ['Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
@@ -88,11 +87,9 @@ class _DaybookPageState extends State<DaybookPage> {
   String get _today => '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}';
   bool _isToday(Bill b) => b.time.startsWith(_today);
   String _stamp(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} ${TimeOfDay.fromDateTime(d).format(context)}';
-  double get _sales => _bills.where((b) => _isToday(b) && b.status != 'Cancelled').fold(0, (s,b) => s+b.amount);
-  int get _todayBillCount => _bills.where((b) => _isToday(b) && b.status != 'Cancelled').length;
-  double _modeTotal(String mode) => _bills.where((b) => _isToday(b) && b.status != 'Cancelled').fold(0, (sum,b) => sum + (b.payments.isEmpty ? (b.mode.toLowerCase() == mode.toLowerCase() ? b.amount : 0) : (b.payments[mode] ?? 0)));
-  double get _pending => _bills.where((b) => _isToday(b) && b.status == 'Pending').fold(0, (s,b) => s+b.amount);
-  double get _cancelled => _bills.where((b) => _isToday(b) && b.status == 'Cancelled').fold(0, (s,b) => s+b.amount);
+  double get _sales => _bills.where(_isToday).fold(0, (s,b) => s+b.amount);
+  int get _todayBillCount => _bills.where(_isToday).length;
+  double _modeTotal(String mode) => _bills.where(_isToday).fold(0, (sum,b) => sum + (b.payments.isEmpty ? (b.mode.toLowerCase() == mode.toLowerCase() ? b.amount : 0) : (b.payments[mode] ?? 0)));
 
   Future<void> _saveShopDay() async {
     final p = await SharedPreferences.getInstance();
@@ -283,20 +280,8 @@ class _DaybookPageState extends State<DaybookPage> {
       ],
     ])));
   }
-  Future<void> _cancel(Bill bill) async {
-    _reason.clear();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Text('Cancel bill ${bill.number}?'),
-      content: TextField(controller:_reason, decoration: const InputDecoration(labelText:'Cancellation reason', hintText:'Optional')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false), child:const Text('Back')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true), child:const Text('Cancel bill'))]));
-    if (ok == true) { setState(() { bill.status='Cancelled'; bill.cancelReason=_reason.text.trim(); }); await _save(); }
-  }
-  Future<void> _settle(Bill bill) async {
-    setState(() => bill.status='Settled'); await _save();
-  }
   @override
-  void dispose() { _reason.dispose(); super.dispose(); }
+  void dispose() { super.dispose(); }
 
   DateTime? _billDateTime(Bill bill) {
     final direct = DateTime.tryParse(bill.time);
@@ -347,7 +332,7 @@ class _DaybookPageState extends State<DaybookPage> {
       final minute = dt.hour * 60 + dt.minute;
       return minute >= from && minute <= to;
     }).toList()..sort((a,b) => (_billDateTime(a) ?? DateTime(1900)).compareTo(_billDateTime(b) ?? DateTime(1900)));
-    final total = selected.where((b) => b.status != 'Cancelled').fold<double>(0,(v,b)=>v+b.amount);
+    final total = selected.fold<double>(0,(v,b)=>v+b.amount);
     return ListView(padding: const EdgeInsets.all(20), children: [
       Text('Reports', style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 16),
@@ -376,7 +361,7 @@ class _DaybookPageState extends State<DaybookPage> {
       ...selected.map((b) => Card(child: ListTile(
         leading: CircleAvatar(backgroundColor: _orderTypeColor(b.orderType).withValues(alpha: 0.18), child: Icon(Icons.receipt_long, color: _orderTypeColor(b.orderType))),
         title: Text('Bill ${b.number}  •  ₹${b.amount.toStringAsFixed(2)}'),
-        subtitle: Text('${_billDateTime(b) == null ? b.time : TimeOfDay.fromDateTime(_billDateTime(b)!).format(context)}  •  ${b.orderType}  •  ${_billPaymentLabel(b)}\\n${b.status}${b.cancelReason.isNotEmpty ? ' • Reason: ${b.cancelReason}' : ''}'),
+        subtitle: Text('${_billDateTime(b) == null ? b.time : TimeOfDay.fromDateTime(_billDateTime(b)!).format(context)}  •  ${b.orderType}  •  ${_billPaymentLabel(b)}\\nBill Entry'),
         isThreeLine: true,
       ))),
     ]);
@@ -411,9 +396,7 @@ class _DaybookPageState extends State<DaybookPage> {
     Text(label, style:TextStyle(color:color,fontWeight:FontWeight.w600)), const SizedBox(height:6), Text('$value', style:Theme.of(context).textTheme.titleLarge),
   ]))));
   void _closing() {
-    final settled = _bills
-        .where((b) => _isToday(b) && b.status == 'Settled')
-        .toList();
+    final settled = _bills.where(_isToday).toList();
 
     Widget amountTile(String label, double value, Color color, IconData icon) {
       return Expanded(
@@ -534,7 +517,7 @@ class _DaybookPageState extends State<DaybookPage> {
                               color: Colors.white70, size: 18),
                           SizedBox(width: 8),
                           Text(
-                            'TOTAL SETTLED SALES',
+                            'TOTAL SALES',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 12,
@@ -555,7 +538,7 @@ class _DaybookPageState extends State<DaybookPage> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${settled.length} settled bill${settled.length == 1 ? '' : 's'}',
+                        '${settled.length} bills entered',
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 13,
@@ -563,16 +546,6 @@ class _DaybookPageState extends State<DaybookPage> {
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    amountTile('Pending', _pending, const Color(0xFFB7791F),
-                        Icons.hourglass_bottom_rounded),
-                    const SizedBox(width: 12),
-                    amountTile('Cancelled', _cancelled, const Color(0xFFC2414B),
-                        Icons.cancel_outlined),
-                  ],
                 ),
                 const SizedBox(height: 24),
                 const Text(
@@ -642,7 +615,7 @@ class _DaybookPageState extends State<DaybookPage> {
                     const SizedBox(width: 9),
                     const Expanded(
                       child: Text(
-                        'Settled bills',
+                        'Total bills entered',
                         style: TextStyle(
                           color: Color(0xFFB8C8C1),
                           fontSize: 14,
