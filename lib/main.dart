@@ -58,14 +58,11 @@ class DaybookPage extends StatefulWidget {
 }
 
 class _DaybookPageState extends State<DaybookPage> {
-  final _number = TextEditingController();
-  final _amount = TextEditingController();
   final _reason = TextEditingController();
   final List<Bill> _bills = [];
   final List<String> _modes = ['Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
   String _orderType = 'On Store';
-  DateTime _time = DateTime.now();
   Map<String, dynamic>? _shopDay;
   bool _loading = true;
   int _selectedIndex = 0;
@@ -243,17 +240,6 @@ class _DaybookPageState extends State<DaybookPage> {
       ],
     ])));
   }
-  Future<void> _addBill() async {
-    final n = _number.text.trim(); final a = double.tryParse(_amount.text.trim());
-    if (n.isEmpty || a == null || a <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a bill number and valid amount.'))); return;
-    }
-    if (_bills.any((b) => b.number == n && _isToday(b))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This bill number already exists today.'))); return;
-    }
-    setState(() { _bills.insert(0, Bill(number:n, amount:a, mode:_mode, time:_stamp(_time), orderType:_orderType)); _number.clear(); _amount.clear(); });
-    await _save();
-  }
   Future<void> _cancel(Bill bill) async {
     _reason.clear();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -266,12 +252,8 @@ class _DaybookPageState extends State<DaybookPage> {
   Future<void> _settle(Bill bill) async {
     setState(() => bill.status='Settled'); await _save();
   }
-  Future<void> _pickTime() async {
-    final t = await showTimePicker(context:context, initialTime:TimeOfDay.fromDateTime(_time));
-    if (t != null) setState(() => _time=DateTime(_time.year,_time.month,_time.day,t.hour,t.minute));
-  }
   @override
-  void dispose() { _number.dispose(); _amount.dispose(); _reason.dispose(); super.dispose(); }
+  void dispose() { _reason.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
@@ -312,7 +294,7 @@ class _DaybookPageState extends State<DaybookPage> {
           ))),
           const SizedBox(height:24),
           FilledButton.tonalIcon(onPressed:_closing, icon:const Icon(Icons.summarize), label:const Text('View daily closing')),
-        ])) : const ClosingSheetPage()),
+        ]) : const ClosingSheetPage()),
       ]),
     );
   }
