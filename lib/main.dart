@@ -142,7 +142,6 @@ class _DaybookPageState extends State<DaybookPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('This bill number is already saved.')));
       return;
     }
-    setState(() { _number.text = number.toString(); _amount.clear(); });
     final amountController = TextEditingController();
     final paymentControllers = <String, TextEditingController>{'Cash': TextEditingController(), 'UPI': TextEditingController()};
     String order = _orderType;
