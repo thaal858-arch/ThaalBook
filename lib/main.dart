@@ -486,15 +486,43 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     final d=await showDatePicker(context:context,initialDate:_date,firstDate:DateTime(2020),lastDate:DateTime(2100));
     if(d==null)return;await _save();setState(()=>_loading=true);_date=d;await _load();
   }
-  Widget _input(String label,TextEditingController c,{bool text=false})=>SizedBox(width:245,child:TextField(
-    controller:c,keyboardType:text?TextInputType.text:const TextInputType.numberWithOptions(decimal:true),
-    decoration:InputDecoration(labelText:label+' *',border:const OutlineInputBorder(),filled:true,fillColor:const Color(0xFF202F2A),prefixText:text?null:'₹ ')));
-  Widget _result(String label,double amount,{bool highlight=false})=>Container(width:245,padding:const EdgeInsets.all(15),
-    decoration:BoxDecoration(color:highlight?const Color(0xFF203C32):const Color(0xFF1B2925),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF344740))),
-    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(label,style:const TextStyle(color:Color(0xFFB8C8C1),fontSize:13)),const SizedBox(height:6),
-      Text(money(amount),style:TextStyle(fontSize:highlight?20:17,fontWeight:FontWeight.w700,color:const Color(0xFFE7F0EC)))]));
-  Widget _section(String title,List<Widget> children)=>Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC))),const SizedBox(height:14),Wrap(spacing:14,runSpacing:14,children:children)])));
+  Widget _input(String label,TextEditingController c,{bool text=false})=>SizedBox(
+    width:double.infinity,height:58,
+    child:TextField(controller:c,
+      keyboardType:text?TextInputType.text:const TextInputType.numberWithOptions(decimal:true),
+      decoration:InputDecoration(labelText:label+' *',border:const OutlineInputBorder(),filled:true,
+        fillColor:const Color(0xFF202F2A),prefixText:text?null:'₹ ',
+        contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:16))),
+  );
+
+  Widget _result(String label,double amount,{bool highlight=false})=>Container(
+    width:double.infinity,height:58,padding:const EdgeInsets.symmetric(horizontal:13,vertical:8),
+    alignment:Alignment.centerLeft,
+    decoration:BoxDecoration(color:highlight?const Color(0xFF203C32):const Color(0xFF1B2925),
+      borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFF344740))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,
+      children:[Text(label,maxLines:1,overflow:TextOverflow.ellipsis,
+        style:const TextStyle(color:Color(0xFFB8C8C1),fontSize:11)),const SizedBox(height:3),
+        Text(money(amount),maxLines:1,overflow:TextOverflow.ellipsis,
+          style:TextStyle(fontSize:highlight?16:14,fontWeight:FontWeight.w700,color:const Color(0xFFE7F0EC)))]),
+  );
+
+  Widget _section(String title,List<Widget> children)=>Card(
+    margin:const EdgeInsets.only(bottom:10),
+    child:Padding(padding:const EdgeInsets.all(14),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(title,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC))),
+        const SizedBox(height:11),
+        LayoutBuilder(builder:(context,constraints){
+          const spacing=10.0;
+          final columns=(constraints.maxWidth/250).floor().clamp(1,4);
+          final width=(constraints.maxWidth-spacing*(columns-1))/columns;
+          return Wrap(spacing:spacing,runSpacing:10,
+            children:children.map((child)=>SizedBox(width:width,child:child)).toList());
+        }),
+      ])),
+  );
+
   Map<String, dynamic> _snapshot() => {
     'date': _dateKey, 'savedAt': DateTime.now().toIso8601String(),
     'branch': _branch.text.trim(), 'gross': v(_gross), 'adjustment': v(_adjustment),
@@ -657,18 +685,29 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
   @override Widget build(BuildContext context){
     if(_loading)return const Center(child:CircularProgressIndicator());
     final status=_difference.abs()<0.005?'BALANCED':_difference>0?'CASH EXCESS':'CASH SHORT';
-    return ListView(padding:const EdgeInsets.all(22),children:[
-      Row(children:[const Expanded(child:Text('Daily Sales & Cash Closing',style:TextStyle(fontSize:24,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC)))),
-        OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text(_dateKey)),const SizedBox(width:8),
-        OutlinedButton.icon(onPressed:_showHistory,icon:const Icon(Icons.history),label:const Text('History')),const SizedBox(width:8),
-        FilledButton.icon(onPressed:_pdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Save / Share PDF'))]),
-      const Padding(padding:EdgeInsets.only(top:5,bottom:16),child:Text('* Manual entry required    •    Calculated fields update automatically')),
+    return ListView(padding:const EdgeInsets.all(14),children:[
+      Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,
+        spacing:8,runSpacing:8,children:[
+          const Text('Daily Sales & Cash Closing',style:TextStyle(fontSize:22,fontWeight:FontWeight.w700,color:Color(0xFFE7F0EC))),
+          Wrap(spacing:8,runSpacing:8,children:[
+            OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text(_dateKey)),
+            OutlinedButton.icon(onPressed:_showHistory,icon:const Icon(Icons.history),label:const Text('History')),
+            FilledButton.icon(onPressed:_pdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Save PDF')),
+          ]),
+        ]),
+      const Padding(padding:EdgeInsets.only(top:4,bottom:10),
+        child:Text('* Manual entry required  •  Calculated fields update automatically',style:TextStyle(fontSize:12,color:Color(0xFFB8C8C1)))),
       _section('OUTLET DETAILS',[_input('Outlet / Branch',_branch,text:true)]),
       _section('SALES SUMMARY',[_input('Gross Sales',_gross),_input('Adjusted Bill',_adjustment),_result('Net Sales',_net,highlight:true)]),
       _section('COLLECTIONS',[_input('Zomato',_zomato),_input('Swiggy',_swiggy),_input('Toing',_toing),_input('PhonePe',_phonePe),_input('Card',_card),_result('Total Digital Collection',_digital,highlight:true)]),
       _section('CASH RECONCILIATION',[_result('Net Sales',_net),_result('Cash Sales',_cashSales,highlight:true),_input('Cash Expenses',_expenses),_input('Opening Balance',_opening),_result('Expected Cash in Hand',_expected,highlight:true),_input('Actual Cash in Hand',_actual),_result('Cash Excess / (Short)',_difference)]),
-      Card(child:Padding(padding:const EdgeInsets.all(18),child:Row(children:[const Expanded(child:Text('CASH CLOSING STATUS',style:TextStyle(fontWeight:FontWeight.w700))),
-        Text(status,style:TextStyle(color:status=='BALANCED'?Colors.green:Colors.deepOrange,fontWeight:FontWeight.w800,fontSize:16))]))),
+      Card(margin:const EdgeInsets.only(bottom:10),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:13),
+          child:Row(children:[
+            const Expanded(child:Text('CASH CLOSING STATUS',style:TextStyle(fontWeight:FontWeight.w700))),
+            Text(status,style:TextStyle(color:status=='BALANCED'?Colors.green:Colors.deepOrange,fontWeight:FontWeight.w800,fontSize:15)),
+          ]))),
     ]);
   }
+}
 }
