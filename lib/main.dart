@@ -220,7 +220,11 @@ class _DaybookPageState extends State<DaybookPage> {
           initialValue: order,
           decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()),
           items: const ['On Store','Swiggy','Zomato','Toing'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-          onChanged: (v) => refresh(() {\n            order = v ?? order;\n            splitPayment = false;\n            mode = order == 'On Store' ? 'Cash' : 'Online Paid';\n          })),
+          onChanged: (v) => refresh(() {
+            order = v ?? order;
+            splitPayment = false;
+            mode = order == 'On Store' ? 'Cash' : 'Online Paid';
+          })),
         const SizedBox(height: 12),
         TextField(controller: amountController, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Bill amount (₹)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
