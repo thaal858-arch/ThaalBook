@@ -250,21 +250,19 @@ class _DaybookPageState extends State<DaybookPage> {
           const Text('PAYMENT METHOD', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final item in const ['Cash','Card','UPI','Bank Transfer','Credit','Others'])
+            for (final item in const ['Cash','Card','UPI','Split Payment'])
               ChoiceChip(
-                label: Text(item, style: const TextStyle(fontWeight: FontWeight.w700)),
-                selected: mode == item,
-                onSelected: (_) => refresh(() => mode = item),
+                label: Text(item, style: const TextStyle(fontWeight: FontWeight.w800)),
+                selected: item == 'Split Payment' ? splitPayment : (!splitPayment && mode == item),
+                onSelected: (_) => refresh(() {
+                  splitPayment = item == 'Split Payment';
+                  if (!splitPayment) mode = item;
+                }),
               ),
           ]),
           const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Split payment (e.g. Cash + UPI)'),
-            value: splitPayment,
-            onChanged: (v) => refresh(() => splitPayment = v)),
           if (splitPayment) ...[
-            for (final method in const ['Cash','UPI','Card','Bank Transfer','Credit','Others'])
+            for (final method in const ['Cash','Card','UPI'])
               Padding(padding: const EdgeInsets.only(bottom: 8), child: TextField(
                 controller: paymentControllers.putIfAbsent(method, () => TextEditingController()),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -323,7 +321,7 @@ class _DaybookPageState extends State<DaybookPage> {
       paymentControllers[entry.key] = TextEditingController(text: entry.value.toStringAsFixed(2));
     }
     String order = bill.orderType;
-    String mode = bill.mode == 'Online Paid' ? 'Cash' : bill.mode;
+    String mode = bill.mode == 'Online Paid' ? 'Cash' : (bill.payments.length > 1 ? 'Split Payment' : bill.mode);
     bool splitPayment = bill.orderType == 'On Store' && bill.payments.length > 1;
     final saved = await showDialog<bool>(
       context: context,
@@ -376,21 +374,18 @@ class _DaybookPageState extends State<DaybookPage> {
                     const Text('PAYMENT METHOD', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
                     const SizedBox(height: 8),
                     Wrap(spacing: 8, runSpacing: 8, children: [
-                      for (final item in const ['Cash','Card','UPI','Bank Transfer','Credit','Others'])
+                      for (final item in const ['Cash','Card','UPI','Split Payment'])
                         ChoiceChip(
-                          label: Text(item, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          selected: mode == item,
-                          onSelected: (_) => refresh(() => mode = item),
+                          label: Text(item, style: const TextStyle(fontWeight: FontWeight.w800)),
+                          selected: item == 'Split Payment' ? splitPayment : (!splitPayment && mode == item),
+                          onSelected: (_) => refresh(() {
+                            splitPayment = item == 'Split Payment';
+                            if (!splitPayment) mode = item;
+                          }),
                         ),
                     ]),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Split payment'),
-                      value: splitPayment,
-                      onChanged: (v) => refresh(() => splitPayment = v),
-                    ),
                     if (splitPayment)
-                      for (final method in const ['Cash','UPI','Card','Bank Transfer','Credit','Others'])
+                      for (final method in const ['Cash','Card','UPI'])
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: TextField(
