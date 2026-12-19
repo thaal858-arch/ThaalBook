@@ -101,20 +101,21 @@ class ThaalBookApp extends StatelessWidget {
 
 class Bill {
   Bill({required this.number, required this.amount, required this.mode, required this.time,
-    this.status = 'Pending', this.cancelReason = '', this.orderType = 'On Store', this.payments = const {}});
+    this.status = 'Pending', this.cancelReason = '', this.orderType = 'On Store', this.payments = const {}, this.editCount = 0});
   final String number;
-  final double amount;
-  final String mode;
+  double amount;
+  String mode;
   final String time;
   String status;
   String cancelReason;
   String orderType;
   Map<String, double> payments;
+  int editCount;
   Map<String, dynamic> toJson() => {'number': number, 'amount': amount, 'mode': mode, 'payments': payments,
-    'time': time, 'status': status, 'cancelReason': cancelReason, 'orderType': orderType};
+    'time': time, 'status': status, 'cancelReason': cancelReason, 'orderType': orderType, 'editCount': editCount};
   factory Bill.fromJson(Map<String, dynamic> j) => Bill(
     number: j['number'], amount: (j['amount'] as num).toDouble(), mode: j['mode'],
-    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'On Store', payments: (j['payments'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {});
+    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'On Store', payments: (j['payments'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {}, editCount: (j['editCount'] as num?)?.toInt() ?? 0);
 }
 
 class DaybookPage extends StatefulWidget {
@@ -288,6 +289,133 @@ class _DaybookPageState extends State<DaybookPage> {
     await _save();
     await _saveShopDay();
   }
+  Future<void> _editBill(Bill bill) async {
+    if (bill.editCount >= 3) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This bill has already been edited 3 times.')),
+      );
+      return;
+    }
+    final amountController = TextEditingController(text: bill.amount.toStringAsFixed(2));
+    final paymentControllers = <String, TextEditingController>{};
+    for (final entry in bill.payments.entries) {
+      paymentControllers[entry.key] = TextEditingController(text: entry.value.toStringAsFixed(2));
+    }
+    String order = bill.orderType;
+    String mode = bill.mode == 'Online Paid' ? 'Cash' : bill.mode;
+    bool splitPayment = bill.orderType == 'On Store' && bill.payments.length > 1;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, refresh) => AlertDialog(
+          title: Text('Edit Bill ${bill.number}'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Edits used: ${bill.editCount}/3',
+                    style: Theme.of(ctx).textTheme.bodySmall),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: order,
+                    decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()),
+                    items: const ['On Store','Swiggy','Zomato','Toing']
+                      .map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                    onChanged: (v) => refresh(() {
+                      order = v ?? order;
+                      splitPayment = false;
+                      mode = order == 'On Store' ? 'Cash' : 'Online Paid';
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: amountController,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Bill amount (₹)', border: OutlineInputBorder()),
+                  ),
+                  if (order == 'On Store') ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: const ['Cash','UPI','Card','Bank Transfer','Credit','Others'].contains(mode) ? mode : 'Cash',
+                      decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()),
+                      items: const ['Cash','UPI','Card','Bank Transfer','Credit','Others']
+                        .map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+                      onChanged: (v) => refresh(() => mode = v ?? mode),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Split payment'),
+                      value: splitPayment,
+                      onChanged: (v) => refresh(() => splitPayment = v),
+                    ),
+                    if (splitPayment)
+                      for (final method in const ['Cash','UPI','Card','Bank Transfer','Credit','Others'])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: TextField(
+                            controller: paymentControllers.putIfAbsent(method, () => TextEditingController()),
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: InputDecoration(labelText: '$method amount (₹)', border: const OutlineInputBorder()),
+                          ),
+                        ),
+                  ] else
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Text('Online Paid • Payment method is managed by the platform.'),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save changes')),
+          ],
+        ),
+      ),
+    );
+    final amount = double.tryParse(amountController.text.trim());
+    final breakdown = <String,double>{};
+    if (order != 'On Store') {
+      if (amount != null) breakdown[order] = amount;
+      mode = 'Online Paid';
+    } else if (splitPayment) {
+      for (final entry in paymentControllers.entries) {
+        final value = double.tryParse(entry.value.text.trim()) ?? 0;
+        if (value > 0) breakdown[entry.key] = value;
+      }
+      mode = breakdown.keys.join(' + ');
+    } else if (amount != null) {
+      breakdown[mode] = amount;
+    }
+    for (final controller in paymentControllers.values) { controller.dispose(); }
+    amountController.dispose();
+    if (saved != true || amount == null || amount <= 0 || !mounted) return;
+    final allocated = breakdown.values.fold<double>(0, (a,b) => a+b);
+    if (order == 'On Store' && splitPayment &&
+        (breakdown.isEmpty || (allocated - amount).abs() > 0.009)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payment amounts must add up to the bill amount.')),
+      );
+      return;
+    }
+    setState(() {
+      bill.amount = amount;
+      bill.orderType = order;
+      bill.mode = mode;
+      bill.payments = breakdown;
+      bill.editCount++;
+    });
+    await _save();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Bill ${bill.number} updated (${bill.editCount}/3 edits used).')),
+    );
+  }
+
   String _billPaymentLabel(Bill bill) {
     if (bill.orderType != 'On Store') return bill.orderType;
     if (bill.payments.isEmpty) return bill.mode;
@@ -362,7 +490,7 @@ class _DaybookPageState extends State<DaybookPage> {
                      },
                     side: BorderSide(color: bill == null ? const Color(0xFF66716C) : orderColor, width: bill == null ? 1 : 1.5),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                  onPressed: bill == null ? () => _openGeneratedBill(number) : null,
+                  onPressed: bill == null ? () => _openGeneratedBill(number) : () => _editBill(bill),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     FittedBox(fit: BoxFit.scaleDown, child: Text('$number', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFFFFFFFF), letterSpacing: 0.3))),
                     if (bill != null) ...[
