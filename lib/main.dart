@@ -218,24 +218,45 @@ class _DaybookPageState extends State<DaybookPage> {
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
       title: Text('Bill $number'),
       content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        DropdownButtonFormField<String>(
-          initialValue: order,
-          decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()),
-          items: const ['On Store','Swiggy','Zomato','Toing'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-          onChanged: (v) => refresh(() {
-            order = v ?? order;
-            splitPayment = false;
-            mode = order == 'On Store' ? 'Cash' : 'Online Paid';
-          })),
-        const SizedBox(height: 12),
+        const Text('ORDER TYPE', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+        const SizedBox(height: 9),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final item in const [
+            ('On Store', Color(0xFF16C7D9)),
+            ('Swiggy', Color(0xFFFFC247)),
+            ('Zomato', Color(0xFFFF5364)),
+            ('Toing', Color(0xFF4BCB78)),
+          ])
+            ChoiceChip(
+              label: Text(item.$1, style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: order == item.$1 ? const Color(0xFF080808) : item.$2,
+              )),
+              selected: order == item.$1,
+              selectedColor: item.$2,
+              backgroundColor: const Color(0xFF151515),
+              side: BorderSide(color: item.$2, width: 1.2),
+              onSelected: (_) => refresh(() {
+                order = item.$1;
+                splitPayment = false;
+                mode = order == 'On Store' ? 'Cash' : 'Online Paid';
+              }),
+            ),
+        ]),
+        const SizedBox(height: 16),
         TextField(controller: amountController, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Bill amount (₹)', border: OutlineInputBorder())),
         const SizedBox(height: 12),
         if (order == 'On Store') ...[
-          DropdownButtonFormField<String>(
-            initialValue: const ['Cash','UPI','Card','Bank Transfer','Credit','Others'].contains(mode) ? mode : 'Cash',
-            decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()),
-            items: const ['Cash','UPI','Card','Bank Transfer','Credit','Others'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-            onChanged: (v) => refresh(() => mode = v ?? mode)),
+          const Text('PAYMENT METHOD', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final item in const ['Cash','Card','UPI','Bank Transfer','Credit','Others'])
+              ChoiceChip(
+                label: Text(item, style: const TextStyle(fontWeight: FontWeight.w700)),
+                selected: mode == item,
+                onSelected: (_) => refresh(() => mode = item),
+              ),
+          ]),
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -319,17 +340,31 @@ class _DaybookPageState extends State<DaybookPage> {
                   Text('Edits used: ${bill.editCount}/3',
                     style: Theme.of(ctx).textTheme.bodySmall),
                   const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: order,
-                    decoration: const InputDecoration(labelText: 'Order type', border: OutlineInputBorder()),
-                    items: const ['On Store','Swiggy','Zomato','Toing']
-                      .map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-                    onChanged: (v) => refresh(() {
-                      order = v ?? order;
-                      splitPayment = false;
-                      mode = order == 'On Store' ? 'Cash' : 'Online Paid';
-                    }),
-                  ),
+                  const Text('ORDER TYPE', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+                  const SizedBox(height: 9),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final item in const [
+                      ('On Store', Color(0xFF16C7D9)),
+                      ('Swiggy', Color(0xFFFFC247)),
+                      ('Zomato', Color(0xFFFF5364)),
+                      ('Toing', Color(0xFF4BCB78)),
+                    ])
+                      ChoiceChip(
+                        label: Text(item.$1, style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: order == item.$1 ? const Color(0xFF080808) : item.$2,
+                        )),
+                        selected: order == item.$1,
+                        selectedColor: item.$2,
+                        backgroundColor: const Color(0xFF151515),
+                        side: BorderSide(color: item.$2, width: 1.2),
+                        onSelected: (_) => refresh(() {
+                          order = item.$1;
+                          splitPayment = false;
+                          mode = order == 'On Store' ? 'Cash' : 'Online Paid';
+                        }),
+                      ),
+                  ]),
                   const SizedBox(height: 12),
                   TextField(
                     controller: amountController,
@@ -338,13 +373,16 @@ class _DaybookPageState extends State<DaybookPage> {
                   ),
                   if (order == 'On Store') ...[
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: const ['Cash','UPI','Card','Bank Transfer','Credit','Others'].contains(mode) ? mode : 'Cash',
-                      decoration: const InputDecoration(labelText: 'Payment method', border: OutlineInputBorder()),
-                      items: const ['Cash','UPI','Card','Bank Transfer','Credit','Others']
-                        .map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-                      onChanged: (v) => refresh(() => mode = v ?? mode),
-                    ),
+                    const Text('PAYMENT METHOD', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final item in const ['Cash','Card','UPI','Bank Transfer','Credit','Others'])
+                        ChoiceChip(
+                          label: Text(item, style: const TextStyle(fontWeight: FontWeight.w700)),
+                          selected: mode == item,
+                          onSelected: (_) => refresh(() => mode = item),
+                        ),
+                    ]),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Split payment'),
