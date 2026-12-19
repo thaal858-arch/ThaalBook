@@ -136,6 +136,10 @@ class _DaybookPageState extends State<DaybookPage> {
   DateTime _reportDate = DateTime.now();
   TimeOfDay _reportFrom = const TimeOfDay(hour: 0, minute: 0);
   TimeOfDay _reportTo = const TimeOfDay(hour: 23, minute: 59);
+  DateTime _dashboardFromDate = DateTime.now();
+  DateTime _dashboardToDate = DateTime.now();
+  TimeOfDay _dashboardFromTime = const TimeOfDay(hour: 0, minute: 0);
+  TimeOfDay _dashboardToTime = const TimeOfDay(hour: 23, minute: 59);
 
   @override
   void initState() { super.initState(); _load(); }
@@ -559,19 +563,76 @@ class _DaybookPageState extends State<DaybookPage> {
   int _minutes(TimeOfDay t) => t.hour * 60 + t.minute;
 
   Widget _dashboardPage() {
+    final start = DateTime(_dashboardFromDate.year, _dashboardFromDate.month, _dashboardFromDate.day,
+      _dashboardFromTime.hour, _dashboardFromTime.minute);
+    final end = DateTime(_dashboardToDate.year, _dashboardToDate.month, _dashboardToDate.day,
+      _dashboardToTime.hour, _dashboardToTime.minute);
+    final selected = _bills.where((b) {
+      final dt = _billDateTime(b);
+      return dt != null && !dt.isBefore(start) && !dt.isAfter(end);
+    }).toList();
+    final total = selected.fold<double>(0, (sum, b) => sum + b.amount);
+    double paymentTotal(String mode) => selected.fold<double>(0, (sum, b) =>
+      sum + (b.payments.isEmpty
+        ? (b.mode.toLowerCase() == mode.toLowerCase() ? b.amount : 0)
+        : (b.payments[mode] ?? 0)));
+    double orderTotal(String order) => selected.where((b) => b.orderType == order)
+      .fold<double>(0, (sum, b) => sum + b.amount);
+    Future<void> pickDate(bool from) async {
+      final d = await showDatePicker(context: context,
+        initialDate: from ? _dashboardFromDate : _dashboardToDate,
+        firstDate: DateTime(2020), lastDate: DateTime(2100));
+      if (d != null && mounted) setState(() {
+        if (from) { _dashboardFromDate = d; } else { _dashboardToDate = d; }
+      });
+    }
+    Future<void> pickTime(bool from) async {
+      final t = await showTimePicker(context: context,
+        initialTime: from ? _dashboardFromTime : _dashboardToTime);
+      if (t != null && mounted) setState(() {
+        if (from) { _dashboardFromTime = t; } else { _dashboardToTime = t; }
+      });
+    }
+    String dateLabel(DateTime d) => '${d.day.toString().padLeft(2,'0')}/${d.month.toString().padLeft(2,'0')}/${d.year}';
     return ListView(padding: const EdgeInsets.all(20), children: [
       Text('Dashboard', style: Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height: 20),
-      Wrap(spacing: 12, runSpacing: 12, children: [
-        _metric('Total Sales',_sales,Colors.green),
-        _metric('Cash',_modeTotal('Cash'),Colors.green),
-        _metric('UPI',_modeTotal('UPI'),Colors.teal),
-        _metric('Card',_modeTotal('Card'),Colors.blue),
-        _metric('Swiggy',_modeTotal('Swiggy'),Colors.deepOrange),
-        _metric('Zomato',_modeTotal('Zomato'),Colors.red),
-        _metric('Toing',_modeTotal('Toing'),Colors.lightGreen),
-        _countMetric('Total Bills',_todayBillCount,Colors.amber),
-      ]),
+      const SizedBox(height: 14),
+      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('SALES PERIOD', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: () => pickDate(true), icon: const Icon(Icons.calendar_month),
+              label: Text('From: ${dateLabel(_dashboardFromDate)}')),
+            OutlinedButton.icon(onPressed: () => pickTime(true), icon: const Icon(Icons.schedule),
+              label: Text(_dashboardFromTime.format(context))),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: () => pickDate(false), icon: const Icon(Icons.calendar_month),
+              label: Text('To: ${dateLabel(_dashboardToDate)}')),
+            OutlinedButton.icon(onPressed: () => pickTime(false), icon: const Icon(Icons.schedule),
+              label: Text(_dashboardToTime.format(context))),
+          ]),
+          if (end.isBefore(start))
+            const Padding(padding: EdgeInsets.only(top: 8),
+              child: Text('To date/time must be after From date/time', style: TextStyle(color: Colors.redAccent))),
+        ],
+      ))),
+      const SizedBox(height: 16),
+      if (!end.isBefore(start))
+        Wrap(spacing: 12, runSpacing: 12, children: [
+          _metric('Total Sales',total,Colors.green),
+          _metric('Cash',paymentTotal('Cash'),Colors.green),
+          _metric('UPI',paymentTotal('UPI'),Colors.teal),
+          _metric('Card',paymentTotal('Card'),Colors.blue),
+          _metric('Swiggy',orderTotal('Swiggy'),Colors.deepOrange),
+          _metric('Zomato',orderTotal('Zomato'),Colors.red),
+          _metric('Toing',orderTotal('Toing'),Colors.lightGreen),
+          _countMetric('Total Bills',selected.length,Colors.amber),
+        ])
+      else
+        const Padding(padding: EdgeInsets.all(16), child: Text('Please select a valid date and time range.')),
     ]);
   }
 
