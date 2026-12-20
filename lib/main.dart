@@ -883,9 +883,20 @@ class _DaybookPageState extends State<DaybookPage> {
         if (mobile.isNotEmpty) pw.Text('MOBILE: $mobile', style: const pw.TextStyle(fontSize: 10)),
         if (address.isNotEmpty || locality.isNotEmpty) pw.Text('ADDRESS: ${[address, locality].where((v) => v.isNotEmpty).join(', ')}', style: const pw.TextStyle(fontSize: 9)),
         pw.Divider(),
-        pw.Row(children: [pw.Expanded(flex: 5, child: pw.Text('ITEM', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10))), pw.SizedBox(width: 35, child: pw.Text('QTY', textAlign: pw.TextAlign.right, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10)))]),
+        pw.Text('ITEM / QTY', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10)),
         pw.Divider(),
-        for (final item in lines) pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 4), child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [pw.Expanded(flex: 5, child: pw.Text(item['name'].toString(), style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))), pw.SizedBox(width: 35, child: pw.Text(item['quantity'].toString(), textAlign: pw.TextAlign.right, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)))])),
+        for (final item in lines)
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 4),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(item['name'].toString(), style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+                pw.SizedBox(height: 2),
+                pw.Text('QTY: ' + item['quantity'].toString(), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+              ],
+            ),
+          ),
         if (note.isNotEmpty) ...[pw.Divider(), pw.Text('ORDER NOTE:', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)), pw.Text(note, style: const pw.TextStyle(fontSize: 10))],
         pw.Divider(thickness: 1.5),
         pw.Center(child: pw.Text('--- KITCHEN COPY ---', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
