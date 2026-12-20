@@ -16,7 +16,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ThaalBook'), findsOneWidget);
-    expect(find.text('Restaurant Daybook'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Add bill'), findsOneWidget);
+    expect(find.text('Daybook'), findsOneWidget);
+    expect(find.text('Shop Working Hours'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Day Begin'), findsOneWidget);
   });
 }
