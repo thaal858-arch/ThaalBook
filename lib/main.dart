@@ -101,7 +101,7 @@ class ThaalBookApp extends StatelessWidget {
 
 class Bill {
   Bill({required this.number, required this.amount, required this.mode, required this.time,
-    this.status = 'Pending', this.cancelReason = '', this.orderType = 'On Store', this.payments = const {}, this.editCount = 0, this.items = const [], this.area = '', this.table = '');
+    this.status = 'Pending', this.cancelReason = '', this.orderType = 'On Store', this.payments = const {}, this.editCount = 0, this.items = const [], this.area = '', this.table = ''});
   final String number;
   double amount;
   String mode;
