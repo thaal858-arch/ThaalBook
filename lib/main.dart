@@ -714,19 +714,11 @@ class _DaybookPageState extends State<DaybookPage> {
   }
 
   Widget _billingPage() {
-    final subtotal = _cart.entries.fold<double>(0, (sum, e) {
-      final item = _menuItems.firstWhere((m) => m['name'] == e.key);
-      return sum + (item['price'] as num).toDouble() * e.value;
-    });
-    final discount = double.tryParse(_discountController.text.trim()) ?? 0;
-    final total = (subtotal - discount).clamp(0, subtotal).toDouble();
-    final todayBills = _bills.where(_isToday).toList();
-    final recent = todayBills.take(24).toList();
-    final dineIn = _billingOrderType == 'Dine In';
+    final recent = _bills.where(_isToday).take(24).toList();
     final selectedArea = _tableAreas.where((a) => a['name'] == _selectedArea).firstOrNull;
     final tables = selectedArea == null ? <String>[] : (selectedArea['tables'] as List).map((e) => e.toString()).toList();
 
-    Widget tableTile(String table, {required bool ac}) {
+    Widget tableTile(String table) {
       final savedBill = _bills.where((b) => b.time.startsWith(_today) && b.orderType == 'Dine In' && b.area == _selectedArea && b.table == table).firstOrNull;
       final occupied = savedBill != null;
       final selected = _selectedTable == table;
@@ -734,7 +726,7 @@ class _DaybookPageState extends State<DaybookPage> {
       final edge = occupied ? const Color(0xFF55C878) : selected ? const Color(0xFF4DA3FF) : const Color(0xFF59616A);
       return InkWell(
         onTap: () {
-          if (occupied) {
+          if (savedBill != null) {
             _editBill(savedBill);
           } else {
             setState(() { _selectedTable = table; _billingOrderType = 'Dine In'; });
@@ -742,17 +734,17 @@ class _DaybookPageState extends State<DaybookPage> {
         },
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          width: 108, height: 94, padding: const EdgeInsets.all(8),
+          width: 116, height: 100, padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(12),
             border: Border.all(color: edge, width: selected ? 2 : 1)),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(occupied ? Icons.receipt_long : Icons.table_restaurant_outlined, color: edge, size: 22),
-            const SizedBox(height: 5),
+            Icon(occupied ? Icons.receipt_long : Icons.table_restaurant_outlined, color: edge, size: 24),
+            const SizedBox(height: 6),
             Text(table, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
             if (savedBill != null) Text('₹${savedBill.amount.toStringAsFixed(0)}',
               style: const TextStyle(fontSize: 11, color: Color(0xFFB8EBC7))),
-            if (!occupied) Text(ac ? 'AC' : 'NON AC',
+            if (!occupied) Text(_selectedArea.toLowerCase().contains('ac') ? 'AC' : 'NON AC',
               style: const TextStyle(fontSize: 10, color: Color(0xFF9AA6B2))),
           ]),
         ),
@@ -767,11 +759,13 @@ class _DaybookPageState extends State<DaybookPage> {
           IconButton(tooltip: 'Refresh', onPressed: () => setState(() {}), icon: const Icon(Icons.refresh)),
           FilledButton.icon(onPressed: _manageTableAreas, icon: const Icon(Icons.add), label: const Text('Add Table / Area')),
           const SizedBox(width: 8),
-          FilledButton(onPressed: () => setState(() { _billingOrderType = 'Delivery'; _selectedTable = ''; }),
-            style: FilledButton.styleFrom(backgroundColor: _billingOrderType == 'Delivery' ? const Color(0xFF4DA3FF) : const Color(0xFF9B2638), foregroundColor: Colors.white),
-            child: const Text('Delivery')),
+          FilledButton(
+            onPressed: () => setState(() { _billingOrderType = 'Dine In'; }),
+            style: FilledButton.styleFrom(backgroundColor: _billingOrderType == 'Dine In' ? const Color(0xFF4DA3FF) : const Color(0xFF9B2638), foregroundColor: Colors.white),
+            child: const Text('Dine In')),
           const SizedBox(width: 8),
-          FilledButton(onPressed: () => setState(() { _billingOrderType = 'Pickup'; _selectedTable = ''; }),
+          FilledButton(
+            onPressed: () => setState(() { _billingOrderType = 'Pickup'; _selectedTable = ''; }),
             style: FilledButton.styleFrom(backgroundColor: _billingOrderType == 'Pickup' ? const Color(0xFF4DA3FF) : const Color(0xFF9B2638), foregroundColor: Colors.white),
             child: const Text('Pick Up')),
           const SizedBox(width: 8),
@@ -789,123 +783,44 @@ class _DaybookPageState extends State<DaybookPage> {
               ? const Center(child: Text('No orders yet', style: TextStyle(color: Colors.white60)))
               : ListView.separated(itemCount: recent.length, separatorBuilder: (_, __) => const Divider(height: 1),
                 itemBuilder: (context, i) {
-                  final b = recent[i];
-                  return InkWell(onTap: () => _editBill(b), child: Padding(
+                  final bill = recent[i];
+                  return InkWell(onTap: () => _editBill(bill), child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                     child: Row(children: [
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('#${b.number}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text(b.orderType == 'Dine In' ? '${b.area} • ${b.table}' : b.orderType,
+                        Text('#${bill.number}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text(bill.orderType == 'Dine In' ? '${bill.area} • ${bill.table}' : bill.orderType,
                           maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 11, color: Colors.white60)),
                       ])),
-                      Text('₹${b.amount.toStringAsFixed(0)}', style: const TextStyle(color: Color(0xFF75D995), fontWeight: FontWeight.w700)),
+                      Text('₹${bill.amount.toStringAsFixed(0)}', style: const TextStyle(color: Color(0xFF75D995), fontWeight: FontWeight.w700)),
                     ]),
                   ));
                 })),
           ]))),
           const SizedBox(width: 12),
-          Expanded(child: ListView(children: [
-            Row(children: [
-              for (final type in const ['Dine In', 'Pickup', 'Delivery'])
-                Padding(padding: const EdgeInsets.only(right: 8), child: ChoiceChip(
-                  label: Text(type), selected: _billingOrderType == type,
-                  onSelected: (_) => setState(() { _billingOrderType = type; if (type != 'Dine In') _selectedTable = ''; }),
-                )),
-              const Spacer(),
-              Text('Next Bill: ${_shopDay?['nextNumber'] ?? '—'}',
-                style: const TextStyle(color: Color(0xFF9DD8CE), fontWeight: FontWeight.w700)),
-            ]),
-            const SizedBox(height: 12),
-            if (dineIn) ...[
-              Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(14), child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    const Expanded(child: Text('TABLE AREAS', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: .5))),
-                    TextButton.icon(onPressed: _manageTableAreas, icon: const Icon(Icons.settings), label: const Text('Manage Areas')),
-                  ]),
-                  Wrap(spacing: 8, runSpacing: 8, children: _tableAreas.map((a) => ChoiceChip(
-                    label: Text(a['name'].toString()), selected: _selectedArea == a['name'],
-                    onSelected: (_) => setState(() { _selectedArea = a['name'].toString(); _selectedTable = ''; }),
-                  )).toList()),
-                  const SizedBox(height: 16),
-                  if (selectedArea != null && tables.isNotEmpty) ...[
-                    Text(_selectedArea.toUpperCase(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 10),
-                    Wrap(spacing: 10, runSpacing: 10, children: [
-                      for (final t in tables) tableTile(t, ac: _selectedArea.toLowerCase().contains('ac')),
-                    ]),
-                  ] else const Text('No tables configured. Use Manage Areas to add tables.'),
-                  const SizedBox(height: 10),
-                  const Wrap(spacing: 14, runSpacing: 6, children: [
-                    _TableLegend(color: Color(0xFF171A1D), label: 'Available'),
-                    _TableLegend(color: Color(0xFF17436A), label: 'Selected'),
-                    _TableLegend(color: Color(0xFF174B32), label: 'Billed today'),
-                  ]),
-                ],
-              ))),
-              const SizedBox(height: 12),
-            ],
-            if (!dineIn) Card(child: Padding(padding: const EdgeInsets.all(14), child: Text('${_billingOrderType.toUpperCase()} ORDER • Add menu items below to create this order.'))),
-            Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(14), child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  const Expanded(child: Text('MENU ITEMS', style: TextStyle(fontWeight: FontWeight.w800))),
-                  Text('${_menuItems.length} items', style: const TextStyle(color: Colors.white60, fontSize: 12)),
-                ]),
-                const SizedBox(height: 8),
-                if (_menuItems.isEmpty) const Text('No menu items yet. Add your first item using Add Menu Item.'),
-                Wrap(spacing: 8, runSpacing: 8, children: _menuItems.map((item) {
-                  final name = item['name'].toString();
-                  final price = (item['price'] as num).toDouble();
-                  final qty = _cart[name] ?? 0;
-                  return SizedBox(width: 190, child: Card(color: const Color(0xFF171717), child: Padding(
-                    padding: const EdgeInsets.all(10), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text('₹${price.toStringAsFixed(2)}', style: const TextStyle(color: Color(0xFF75D995))),
-                      Row(children: [
-                        IconButton(visualDensity: VisualDensity.compact, onPressed: qty == 0 ? null : () => setState(() { if (qty == 1) { _cart.remove(name); } else { _cart[name] = qty - 1; } }), icon: const Icon(Icons.remove_circle_outline)),
-                        Text('$qty', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _cart[name] = qty + 1), icon: const Icon(Icons.add_circle_outline)),
-                        const Spacer(),
-                        IconButton(visualDensity: VisualDensity.compact, onPressed: qty > 0 ? null : () => _addMenuItem(existing: item), icon: const Icon(Icons.edit_outlined)),
-                      ]),
-                    ]),
-                  )));
-                }).toList()),
-              ],
-            ))),
-            const SizedBox(height: 12),
-            Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(14), child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Text('CURRENT ORDER', style: TextStyle(fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                if (_cart.isEmpty) const Text('Choose menu items above to add them here.'),
-                ..._cart.entries.map((e) {
-                  final item = _menuItems.firstWhere((m) => m['name'] == e.key);
-                  final price = (item['price'] as num).toDouble();
-                  return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [
-                    Expanded(child: Text('${e.key} × ${e.value}')),
-                    Text('₹${(price * e.value).toStringAsFixed(2)}'),
-                  ]));
-                }),
-                const Divider(height: 20),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('Subtotal'), Text('₹${subtotal.toStringAsFixed(2)}')]),
-                const SizedBox(height: 8),
-                TextField(controller: _discountController, keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Discount amount (₹)')),
-                const SizedBox(height: 10),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  const Text('GRAND TOTAL', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                  Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF55C878))),
-                ]),
+          Expanded(child: Card(margin: EdgeInsets.zero, child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: ListView(children: [
+              Row(children: [
+                const Expanded(child: Text('TABLE AREAS', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: .5))),
+                TextButton.icon(onPressed: _manageTableAreas, icon: const Icon(Icons.settings), label: const Text('Manage Areas')),
+              ]),
+              Wrap(spacing: 8, runSpacing: 8, children: _tableAreas.map((area) => ChoiceChip(
+                label: Text(area['name'].toString()), selected: _selectedArea == area['name'],
+                onSelected: (_) => setState(() { _selectedArea = area['name'].toString(); _selectedTable = ''; }),
+              )).toList()),
+              const SizedBox(height: 20),
+              if (selectedArea != null && tables.isNotEmpty) ...[
+                Text(_selectedArea.toUpperCase(), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
-                FilledButton.icon(onPressed: _cart.isEmpty || _shopDay == null || _shopDay!['endAt'] != null || (dineIn && _selectedTable.isEmpty) ? null : _savePosBill,
-                  icon: const Icon(Icons.receipt_long), label: const Text('SAVE BILL & PAYMENT')),
-              ],
-            ))),
-          ])),
+                Wrap(spacing: 12, runSpacing: 12, children: [for (final table in tables) tableTile(table)]),
+              ] else const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Text('No tables configured. Use Manage Areas to add tables.'),
+              ),
+            ]),
+          ))),
         ])),
       ]),
     );
