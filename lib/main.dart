@@ -101,7 +101,7 @@ class ThaalBookApp extends StatelessWidget {
 
 class Bill {
   Bill({required this.number, required this.amount, required this.mode, required this.time,
-    this.status = 'Pending', this.cancelReason = '', this.orderType = 'On Store', this.payments = const {}, this.editCount = 0});
+    this.status = 'Pending', this.cancelReason = '', this.orderType = 'On Store', this.payments = const {}, this.editCount = 0, this.items = const []});
   final String number;
   double amount;
   String mode;
@@ -111,11 +111,12 @@ class Bill {
   String orderType;
   Map<String, double> payments;
   int editCount;
+  List<Map<String, dynamic>> items;
   Map<String, dynamic> toJson() => {'number': number, 'amount': amount, 'mode': mode, 'payments': payments,
-    'time': time, 'status': status, 'cancelReason': cancelReason, 'orderType': orderType, 'editCount': editCount};
+    'time': time, 'status': status, 'cancelReason': cancelReason, 'orderType': orderType, 'editCount': editCount, 'items': items};
   factory Bill.fromJson(Map<String, dynamic> j) => Bill(
     number: j['number'], amount: (j['amount'] as num).toDouble(), mode: j['mode'],
-    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'On Store', payments: (j['payments'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {}, editCount: (j['editCount'] as num?)?.toInt() ?? 0);
+    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'On Store', payments: (j['payments'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {}, editCount: (j['editCount'] as num?)?.toInt() ?? 0, items: (j['items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? []);
 }
 
 class DaybookPage extends StatefulWidget {
@@ -126,6 +127,9 @@ class DaybookPage extends StatefulWidget {
 
 class _DaybookPageState extends State<DaybookPage> {
   final List<Bill> _bills = [];
+  final List<Map<String, dynamic>> _menuItems = [];
+  final Map<String, int> _cart = {};
+  final TextEditingController _discountController = TextEditingController(text: '0');
   final List<String> _modes = ['Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
   String _orderType = 'On Store';
@@ -147,10 +151,16 @@ class _DaybookPageState extends State<DaybookPage> {
     final p = await SharedPreferences.getInstance();
     final dayRaw = p.getString('active_shop_day');
     if (dayRaw != null) _shopDay = Map<String, dynamic>.from(jsonDecode(dayRaw) as Map);
+    final menuRaw = p.getString('pos_menu_items') ?? '[]';
+    _menuItems.addAll((jsonDecode(menuRaw) as List).map((e) => Map<String, dynamic>.from(e as Map)));
     final raw = p.getString('bills') ?? '[]';
     final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
     if (!mounted) return;
     setState(() { _bills.addAll(list.map(Bill.fromJson)); _loading = false; });
+  }
+  Future<void> _saveMenuItems() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('pos_menu_items', jsonEncode(_menuItems));
   }
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
@@ -543,7 +553,182 @@ class _DaybookPageState extends State<DaybookPage> {
     ])));
   }
   @override
-  void dispose() { super.dispose(); }
+  void dispose() { _discountController.dispose(); super.dispose(); }
+
+  Future<void> _addMenuItem({Map<String, dynamic>? existing}) async {
+    final name = TextEditingController(text: existing?['name']?.toString() ?? '');
+    final price = TextEditingController(text: existing?['price']?.toString() ?? '');
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(existing == null ? 'Add menu item' : 'Edit menu item'),
+      content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Item name')),
+        const SizedBox(height: 10),
+        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Selling price (₹)')),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save item'))],
+    ));
+    final value = double.tryParse(price.text.trim());
+    if (saved == true && name.text.trim().isNotEmpty && value != null && value > 0 && mounted) {
+      setState(() {
+        if (existing == null) {
+          _menuItems.add({'name': name.text.trim(), 'price': value});
+        } else {
+          existing['name'] = name.text.trim();
+          existing['price'] = value;
+        }
+      });
+      await _saveMenuItems();
+    }
+    name.dispose(); price.dispose();
+  }
+
+  Future<void> _savePosBill() async {
+    if (_shopDay == null || _shopDay!['endAt'] != null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please begin an active shop day first.')));
+      return;
+    }
+    if (_cart.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add at least one item to the bill.')));
+      return;
+    }
+    final subtotal = _cart.entries.fold<double>(0, (sum, e) {
+      final item = _menuItems.firstWhere((m) => m['name'] == e.key);
+      return sum + (item['price'] as num).toDouble() * e.value;
+    });
+    final discount = double.tryParse(_discountController.text.trim()) ?? 0;
+    if (discount < 0 || discount > subtotal) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid discount amount.')));
+      return;
+    }
+    final total = subtotal - discount;
+    String order = 'On Store';
+    String mode = 'Cash';
+    bool split = false;
+    final cash = TextEditingController();
+    final card = TextEditingController();
+    final upi = TextEditingController();
+    final accepted = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      title: const Text('Complete Bill'),
+      content: SizedBox(width: 400, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Grand Total  ₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 14),
+        const Text('ORDER TYPE'),
+        Wrap(spacing: 6, children: ['On Store','Swiggy','Zomato','Toing'].map((v) => ChoiceChip(label: Text(v), selected: order == v, onSelected: (_) => refresh(() { order = v; split = false; mode = 'Cash'; }))).toList()),
+        const SizedBox(height: 12),
+        if (order == 'On Store') ...[
+          const Text('PAYMENT METHOD'),
+          Wrap(spacing: 6, children: ['Cash','Card','UPI','Split Payment'].map((v) => ChoiceChip(label: Text(v), selected: v == 'Split Payment' ? split : (!split && mode == v), onSelected: (_) => refresh(() { split = v == 'Split Payment'; if (!split) mode = v; }))).toList()),
+          if (split) ...[
+            TextField(controller: cash, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Cash amount')),
+            TextField(controller: card, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Card amount')),
+            TextField(controller: upi, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'UPI amount')),
+          ],
+        ] else const Text('Online Paid • Payment handled by platform'),
+      ]))),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save bill'))],
+    )));
+    final payments = <String, double>{};
+    if (order != 'On Store') {
+      payments[order] = total; mode = 'Online Paid';
+    } else if (split) {
+      for (final e in {'Cash': cash, 'Card': card, 'UPI': upi}.entries) {
+        final v = double.tryParse(e.value.text.trim()) ?? 0;
+        if (v > 0) payments[e.key] = v;
+      }
+      mode = payments.keys.join(' + ');
+    } else {
+      payments[mode] = total;
+    }
+    cash.dispose(); card.dispose(); upi.dispose();
+    if (accepted != true || !mounted) return;
+    if (order == 'On Store' && split &&
+        ((payments.values.fold<double>(0, (a,b) => a+b) - total).abs() > 0.009 || payments.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Split payment must equal the grand total.')));
+      return;
+    }
+    final number = (_shopDay!['nextNumber'] as num).toInt();
+    if (_bills.any((b) => b.number == number.toString())) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bill number already exists. Please check Daybook.')));
+      return;
+    }
+    final lines = _cart.entries.map((e) {
+      final item = _menuItems.firstWhere((m) => m['name'] == e.key);
+      final price = (item['price'] as num).toDouble();
+      return {'name': e.key, 'quantity': e.value, 'price': price, 'amount': price * e.value};
+    }).toList();
+    setState(() {
+      _bills.insert(0, Bill(number: number.toString(), amount: total, mode: mode,
+        time: DateTime.now().toIso8601String(), orderType: order, payments: payments, items: lines));
+      _shopDay!['nextNumber'] = number + 1;
+      _cart.clear();
+      _discountController.text = '0';
+    });
+    await _save(); await _saveShopDay();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bill $number saved successfully.')));
+  }
+
+  Widget _billingPage() {
+    final subtotal = _cart.entries.fold<double>(0, (sum, e) {
+      final item = _menuItems.firstWhere((m) => m['name'] == e.key);
+      return sum + (item['price'] as num).toDouble() * e.value;
+    });
+    final discount = double.tryParse(_discountController.text.trim()) ?? 0;
+    final total = (subtotal - discount).clamp(0, subtotal).toDouble();
+    return ListView(padding: const EdgeInsets.all(20), children: [
+      Row(children: [Expanded(child: Text('POS Billing', style: Theme.of(context).textTheme.headlineSmall)),
+        FilledButton.icon(onPressed: () => _addMenuItem(), icon: const Icon(Icons.add), label: const Text('Add menu item'))]),
+      const SizedBox(height: 8),
+      Text(_shopDay == null || _shopDay!['endAt'] != null ? 'Begin a shop day in Daybook before billing.' : 'Next Bill No: ${_shopDay!['nextNumber']}',
+        style: const TextStyle(color: Color(0xFF9DD8CE), fontWeight: FontWeight.w700)),
+      const SizedBox(height: 12),
+      if (_menuItems.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('No menu items yet. Add your first item to start billing.'))),
+      ..._menuItems.map((item) {
+        final name = item['name'].toString();
+        final price = (item['price'] as num).toDouble();
+        final qty = _cart[name] ?? 0;
+        return Card(child: ListTile(
+          title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text('₹${price.toStringAsFixed(2)}'),
+          leading: CircleAvatar(child: Text(name.isEmpty ? '?' : name[0].toUpperCase())),
+          trailing: Wrap(mainAxisSize: MainAxisSize.min, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            IconButton(tooltip: 'Edit item', onPressed: () => _addMenuItem(existing: item), icon: const Icon(Icons.edit_outlined)),
+            IconButton(onPressed: qty == 0 ? null : () => setState(() { if (qty == 1) { _cart.remove(name); } else { _cart[name] = qty - 1; } }), icon: const Icon(Icons.remove_circle_outline)),
+            Text('$qty', style: const TextStyle(fontWeight: FontWeight.bold)),
+            IconButton(onPressed: () => setState(() => _cart[name] = qty + 1), icon: const Icon(Icons.add_circle_outline)),
+          ]),
+        ));
+      }),
+      const SizedBox(height: 12),
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('CURRENT BILL', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        if (_cart.isEmpty) const Text('Select menu items above to add them here.'),
+        ..._cart.entries.map((e) {
+          final item = _menuItems.firstWhere((m) => m['name'] == e.key);
+          final price = (item['price'] as num).toDouble();
+          return Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+            Expanded(child: Text('${e.key} × ${e.value}')),
+            Text('₹${(price * e.value).toStringAsFixed(2)}'),
+          ]));
+        }),
+        const Divider(height: 22),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('Subtotal'), Text('₹${subtotal.toStringAsFixed(2)}')]),
+        const SizedBox(height: 8),
+        TextField(controller: _discountController, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Discount amount (₹)')),
+        const SizedBox(height: 10),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          const Text('GRAND TOTAL', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF55C878))),
+        ]),
+        const SizedBox(height: 14),
+        FilledButton.icon(onPressed: _cart.isEmpty || _shopDay == null || _shopDay!['endAt'] != null ? null : _savePosBill,
+          icon: const Icon(Icons.receipt_long), label: const Text('SAVE BILL & PAYMENT')),
+      ]))),
+    ]);
+  }
 
   DateTime? _billDateTime(Bill bill) {
     final direct = DateTime.tryParse(bill.time);
@@ -700,6 +885,7 @@ class _DaybookPageState extends State<DaybookPage> {
         NavigationRail(selectedIndex: _selectedIndex, onDestinationSelected: (i) => setState(() => _selectedIndex = i), labelType: NavigationRailLabelType.all, backgroundColor: const Color(0xFF050505), destinations: const [
           NavigationRailDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: Text('Dashboard')),
           NavigationRailDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: Text('Daybook')),
+          NavigationRailDestination(icon: Icon(Icons.point_of_sale_outlined), selectedIcon: Icon(Icons.point_of_sale), label: Text('Billing')),
           NavigationRailDestination(icon: Icon(Icons.assessment_outlined), selectedIcon: Icon(Icons.assessment), label: Text('Reports')),
           NavigationRailDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: Text('Closing Sheet')),
         ]),
@@ -710,6 +896,7 @@ class _DaybookPageState extends State<DaybookPage> {
             children: [
               _dashboardPage(),
               _daybookPage(),
+              _billingPage(),
               _reportsPage(),
               const ClosingSheetPage(),
             ],
