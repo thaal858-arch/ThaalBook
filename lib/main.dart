@@ -101,7 +101,7 @@ class ThaalBookApp extends StatelessWidget {
 
 class Bill {
   Bill({required this.number, required this.amount, required this.mode, required this.time,
-    this.status = 'Pending', this.cancelReason = '', this.orderType = 'On Store', this.payments = const {}, this.editCount = 0, this.items = const []});
+    this.status = 'Pending', this.cancelReason = '', this.orderType = 'On Store', this.payments = const {}, this.editCount = 0, this.items = const [], this.area = '', this.table = '');
   final String number;
   double amount;
   String mode;
@@ -112,11 +112,13 @@ class Bill {
   Map<String, double> payments;
   int editCount;
   List<Map<String, dynamic>> items;
+  String area;
+  String table;
   Map<String, dynamic> toJson() => {'number': number, 'amount': amount, 'mode': mode, 'payments': payments,
-    'time': time, 'status': status, 'cancelReason': cancelReason, 'orderType': orderType, 'editCount': editCount, 'items': items};
+    'time': time, 'status': status, 'cancelReason': cancelReason, 'orderType': orderType, 'editCount': editCount, 'items': items, 'area': area, 'table': table};
   factory Bill.fromJson(Map<String, dynamic> j) => Bill(
     number: j['number'], amount: (j['amount'] as num).toDouble(), mode: j['mode'],
-    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'On Store', payments: (j['payments'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {}, editCount: (j['editCount'] as num?)?.toInt() ?? 0, items: (j['items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? []);
+    time: j['time'], status: j['status'] ?? 'Pending', cancelReason: j['cancelReason'] ?? '', orderType: j['orderType'] ?? 'On Store', payments: (j['payments'] as Map?)?.map((k,v) => MapEntry(k.toString(), (v as num).toDouble())) ?? {}, editCount: (j['editCount'] as num?)?.toInt() ?? 0, items: (j['items'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList() ?? [], area: j['area']?.toString() ?? '', table: j['table']?.toString() ?? '');
 }
 
 class DaybookPage extends StatefulWidget {
@@ -129,6 +131,9 @@ class _DaybookPageState extends State<DaybookPage> {
   final List<Bill> _bills = [];
   final List<Map<String, dynamic>> _menuItems = [];
   final Map<String, int> _cart = {};
+  final List<Map<String, dynamic>> _tableAreas = [];
+  String _selectedArea = '';
+  String _selectedTable = '';
   final TextEditingController _discountController = TextEditingController(text: '0');
   final List<String> _modes = ['Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
@@ -153,6 +158,10 @@ class _DaybookPageState extends State<DaybookPage> {
     if (dayRaw != null) _shopDay = Map<String, dynamic>.from(jsonDecode(dayRaw) as Map);
     final menuRaw = p.getString('pos_menu_items') ?? '[]';
     _menuItems.addAll((jsonDecode(menuRaw) as List).map((e) => Map<String, dynamic>.from(e as Map)));
+    final areasRaw = p.getString('pos_table_areas');
+    if (areasRaw != null) { _tableAreas.addAll((jsonDecode(areasRaw) as List).map((e) => Map<String, dynamic>.from(e as Map))); }
+    else { _tableAreas.add({'name': 'Main Hall', 'tables': List<String>.generate(10, (i) => 'Table ${i + 1}')}); }
+    if (_tableAreas.isNotEmpty) _selectedArea = _tableAreas.first['name'].toString();
     final raw = p.getString('bills') ?? '[]';
     final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
     if (!mounted) return;
@@ -161,6 +170,27 @@ class _DaybookPageState extends State<DaybookPage> {
   Future<void> _saveMenuItems() async {
     final p = await SharedPreferences.getInstance();
     await p.setString('pos_menu_items', jsonEncode(_menuItems));
+  }
+  Future<void> _saveTableAreas() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('pos_table_areas', jsonEncode(_tableAreas));
+  }
+  Future<void> _manageTableAreas() async {
+    final a = TextEditingController(); final t = TextEditingController();
+    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+      title: const Text('Manage Areas & Tables'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [Expanded(child: TextField(controller: a, decoration: const InputDecoration(labelText: 'New area name'))), IconButton(onPressed: () { final n=a.text.trim(); if(n.isNotEmpty && !_tableAreas.any((x)=>x['name']==n)) refresh(() { _tableAreas.add({'name':n,'tables':<String>[]}); _selectedArea=n; a.clear(); }); }, icon: const Icon(Icons.add_circle))]),
+        for (final area in _tableAreas) ...[
+          ListTile(dense:true, contentPadding:EdgeInsets.zero, title:Text(area['name'].toString()), trailing:IconButton(icon:const Icon(Icons.delete_outline), onPressed:()=>refresh(() { _tableAreas.remove(area); if(_selectedArea==area['name']) { _selectedArea=_tableAreas.isEmpty?'':_tableAreas.first['name'].toString(); _selectedTable=''; } }))),
+          Wrap(spacing:6, children:[for(final item in area['tables'] as List) InputChip(label:Text(item.toString()), onDeleted:()=>refresh(()=> (area['tables'] as List).remove(item)))]),
+          Row(children:[Expanded(child:TextField(controller:t, decoration:InputDecoration(hintText:'Add table to ${area['name']}'))), IconButton(onPressed:(){ final n=t.text.trim(); final list=area['tables'] as List; if(n.isNotEmpty&&!list.contains(n)) refresh(() { list.add(n); t.clear(); }); }, icon:const Icon(Icons.add_circle))]),
+          const Divider(),
+        ],
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx), child:const Text('Cancel')), FilledButton(onPressed:() async { await _saveTableAreas(); if(mounted)setState((){}); if(ctx.mounted)Navigator.pop(ctx); }, child:const Text('Save'))],
+    )));
+    a.dispose(); t.dispose();
   }
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
