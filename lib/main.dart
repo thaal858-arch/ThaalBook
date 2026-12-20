@@ -890,7 +890,7 @@ class _DaybookPageState extends State<DaybookPage> {
       _deliveryChargeController.text = '0'; _containerChargeController.text = '0'; _tipController.text = '0';
       _customerNameController.clear(); _customerMobileController.clear();
       _customerAddressController.clear(); _customerLocalityController.clear(); _orderNoteController.clear();
-      _selectedMenuItem = ''; _quantityController.text = '1';
+      _selectedMenuItem = ''; _billingQtyController.text = '1';
       _billingSearchController?.clear();
     });
   }
