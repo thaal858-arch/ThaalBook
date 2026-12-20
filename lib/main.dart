@@ -170,8 +170,6 @@ class _DaybookPageState extends State<DaybookPage> {
   bool _isToday(Bill b) => b.time.startsWith(_today);
   String _stamp(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} ${TimeOfDay.fromDateTime(d).format(context)}';
   double get _sales => _bills.where(_isToday).fold(0, (s,b) => s+b.amount);
-  int get _todayBillCount => _bills.where(_isToday).length;
-  double _modeTotal(String mode) => _bills.where(_isToday).fold(0, (sum,b) => sum + (b.payments.isEmpty ? (b.mode.toLowerCase() == mode.toLowerCase() ? b.amount : 0) : (b.payments[mode] ?? 0)));
 
   Future<void> _saveShopDay() async {
     final p = await SharedPreferences.getInstance();
@@ -692,7 +690,7 @@ class _DaybookPageState extends State<DaybookPage> {
           title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text('₹${price.toStringAsFixed(2)}'),
           leading: CircleAvatar(child: Text(name.isEmpty ? '?' : name[0].toUpperCase())),
-          trailing: Wrap(mainAxisSize: MainAxisSize.min, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          trailing: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             IconButton(tooltip: 'Edit item', onPressed: qty > 0 ? null : () => _addMenuItem(existing: item), icon: const Icon(Icons.edit_outlined)),
             IconButton(onPressed: qty == 0 ? null : () => setState(() { if (qty == 1) { _cart.remove(name); } else { _cart[name] = qty - 1; } }), icon: const Icon(Icons.remove_circle_outline)),
             Text('$qty', style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -914,47 +912,6 @@ class _DaybookPageState extends State<DaybookPage> {
   ]))));
   void _closing() {
     final settled = _bills.where(_isToday).toList();
-
-    Widget amountTile(String label, double value, Color color, IconData icon) {
-      return Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: color.withValues(alpha: 0.16)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: color, size: 19),
-              const SizedBox(height: 10),
-              Text(
-                label,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '₹${value.toStringAsFixed(2)}',
-                  style: const TextStyle(
-                    color: Color(0xFF18332D),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
 
     showDialog<void>(
       context: context,
