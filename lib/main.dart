@@ -600,9 +600,11 @@ class _DaybookPageState extends State<DaybookPage> {
       return;
     }
     final total = subtotal - discount;
-    String order = 'On Store';
+    String order = 'Dine In';
     String mode = 'Cash';
     bool split = false;
+    String area = _selectedArea;
+    String table = _selectedTable;
     final cash = TextEditingController();
     final card = TextEditingController();
     final upi = TextEditingController();
@@ -612,25 +614,28 @@ class _DaybookPageState extends State<DaybookPage> {
         Text('Grand Total  ₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         const SizedBox(height: 14),
         const Text('ORDER TYPE'),
-        Wrap(spacing: 6, children: ['On Store','Swiggy','Zomato','Toing'].map((v) => ChoiceChip(label: Text(v), selected: order == v, onSelected: (_) => refresh(() { order = v; split = false; mode = 'Cash'; }))).toList()),
+        Wrap(spacing: 6, runSpacing: 6, children: ['Dine In','Pickup','Delivery'].map((v) => ChoiceChip(label: Text(v), selected: order == v, onSelected: (_) => refresh(() { order = v; split = false; mode = 'Cash'; if (v != 'Dine In') table = ''; }))).toList()),
+        if (order == 'Dine In') ...[
+          const SizedBox(height: 10),
+          const Text('AREA & TABLE', style: TextStyle(fontWeight: FontWeight.w700)),
+          DropdownButton<String>(isExpanded: true, value: _tableAreas.any((a) => a['name'] == area) ? area : null, hint: const Text('Select area'), items: _tableAreas.map((a) => DropdownMenuItem<String>(value: a['name'].toString(), child: Text(a['name'].toString()))).toList(), onChanged: (v) => refresh(() { area = v ?? ''; table = ''; })),
+          Wrap(spacing: 6, children: [if (area.isNotEmpty) for (final t in ((_tableAreas.firstWhere((a) => a['name'] == area)['tables']) as List)) ChoiceChip(label: Text(t.toString()), selected: table == t.toString(), onSelected: (_) => refresh(() => table = t.toString()))]),
+          if (area.isEmpty || table.isEmpty) const Text('Select an area and table to continue.', style: TextStyle(color: Colors.orangeAccent)),
+        ],
         const SizedBox(height: 12),
-        if (order == 'On Store') ...[
-          const Text('PAYMENT METHOD'),
-          Wrap(spacing: 6, children: ['Cash','Card','UPI','Split Payment'].map((v) => ChoiceChip(label: Text(v), selected: v == 'Split Payment' ? split : (!split && mode == v), onSelected: (_) => refresh(() { split = v == 'Split Payment'; if (!split) mode = v; }))).toList()),
-          if (split) ...[
-            TextField(controller: cash, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Cash amount')),
-            TextField(controller: card, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Card amount')),
-            TextField(controller: upi, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'UPI amount')),
-          ],
-        ] else const Text('Online Paid • Payment handled by platform'),
+        const Text('PAYMENT METHOD'),
+        Wrap(spacing: 6, children: ['Cash','Card','UPI','Split Payment'].map((v) => ChoiceChip(label: Text(v), selected: v == 'Split Payment' ? split : (!split && mode == v), onSelected: (_) => refresh(() { split = v == 'Split Payment'; if (!split) mode = v; }))).toList()),
+        if (split) ...[
+          TextField(controller: cash, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Cash amount')),
+          TextField(controller: card, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Card amount')),
+          TextField(controller: upi, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'UPI amount')),
+        ],
       ]))),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save bill'))],
     )));
     final payments = <String, double>{};
-    if (order != 'On Store') {
-      payments[order] = total; mode = 'Online Paid';
-    } else if (split) {
+    if (split) {
       for (final e in {'Cash': cash, 'Card': card, 'UPI': upi}.entries) {
         final v = double.tryParse(e.value.text.trim()) ?? 0;
         if (v > 0) payments[e.key] = v;
@@ -641,7 +646,8 @@ class _DaybookPageState extends State<DaybookPage> {
     }
     cash.dispose(); card.dispose(); upi.dispose();
     if (accepted != true || !mounted) return;
-    if (order == 'On Store' && split &&
+    if (order == 'Dine In' && (area.isEmpty || table.isEmpty)) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select an area and table for Dine In.'))); return; }
+    if (split &&
         ((payments.values.fold<double>(0, (a,b) => a+b) - total).abs() > 0.009 || payments.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Split payment must equal the grand total.')));
       return;
@@ -658,7 +664,8 @@ class _DaybookPageState extends State<DaybookPage> {
     }).toList();
     setState(() {
       _bills.insert(0, Bill(number: number.toString(), amount: total, mode: mode,
-        time: DateTime.now().toIso8601String(), orderType: order, payments: payments, items: lines));
+        time: DateTime.now().toIso8601String(), orderType: order, payments: payments, items: lines, area: order == 'Dine In' ? area : '', table: order == 'Dine In' ? table : ''));
+      _selectedArea = area; _selectedTable = table;
       _shopDay!['nextNumber'] = number + 1;
       _cart.clear();
       _discountController.text = '0';
@@ -680,6 +687,13 @@ class _DaybookPageState extends State<DaybookPage> {
       const SizedBox(height: 8),
       Text(_shopDay == null || _shopDay!['endAt'] != null ? 'Begin a shop day in Daybook before billing.' : 'Next Bill No: ${_shopDay!['nextNumber']}',
         style: const TextStyle(color: Color(0xFF9DD8CE), fontWeight: FontWeight.w700)),
+      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [const Expanded(child: Text('TABLE AREAS', style: TextStyle(fontWeight: FontWeight.w800))), TextButton.icon(onPressed: _manageTableAreas, icon: const Icon(Icons.settings), label: const Text('Manage'))]),
+        Wrap(spacing: 8, children: _tableAreas.map((a) => ChoiceChip(label: Text(a['name'].toString()), selected: _selectedArea == a['name'], onSelected: (_) => setState(() { _selectedArea = a['name'].toString(); _selectedTable = ''; }))).toList()),
+        const SizedBox(height: 10),
+        if (_selectedArea.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: [for (final t in ((_tableAreas.firstWhere((a) => a['name'] == _selectedArea)['tables']) as List)) ChoiceChip(label: Text(t.toString()), selected: _selectedTable == t.toString(), onSelected: (_) => setState(() => _selectedTable = t.toString()))]),
+        if (_selectedArea.isEmpty || _tableAreas.every((a) => (a['tables'] as List).isEmpty)) const Text('Add an area and tables using Manage.'),
+      ]))),
       const SizedBox(height: 12),
       if (_menuItems.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('No menu items yet. Add your first item to start billing.'))),
       ..._menuItems.map((item) {
