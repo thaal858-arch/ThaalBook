@@ -609,30 +609,114 @@ class _DaybookPageState extends State<DaybookPage> {
 
   Future<void> _addMenuItem({Map<String, dynamic>? existing}) async {
     final name = TextEditingController(text: existing?['name']?.toString() ?? '');
+    final category = TextEditingController(text: existing?['category']?.toString() ?? '');
+    final code = TextEditingController(text: existing?['shortCode']?.toString() ?? '');
+    final code2 = TextEditingController(text: existing?['shortCode2']?.toString() ?? '');
     final price = TextEditingController(text: existing?['price']?.toString() ?? '');
-    final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Text(existing == null ? 'Add menu item' : 'Edit menu item'),
-      content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Item name')),
-        const SizedBox(height: 10),
-        TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Selling price (₹)')),
-      ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save item'))],
-    ));
-    final value = double.tryParse(price.text.trim());
-    if (saved == true && name.text.trim().isNotEmpty && value != null && value > 0 && mounted) {
+    final description = TextEditingController(text: existing?['description']?.toString() ?? '');
+    final tax = TextEditingController(text: existing?['tax']?.toString() ?? '0');
+    String choice = existing?['choice']?.toString() ?? 'Veg';
+    final orderTypes = <String>{...(existing?['orderTypes'] as List? ?? const ['Delivery', 'Pickup', 'Dine In']).map((e) => e.toString())};
+    bool variations = existing?['hasVariations'] == true;
+    final categories = <String>['Starters', 'Main Course', 'Breads', 'Rice & Biryani', 'Snacks', 'Beverages', 'Desserts', 'Other'];
+    if (category.text.isEmpty) category.text = categories.last;
+    final saved = await showDialog<bool>(context: context, barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, refresh) => AlertDialog(
+        title: Row(children: [
+          Expanded(child: Text(existing == null ? 'Add Menu Item' : 'Edit Menu Item')),
+          Text('1 Item', style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.primary)),
+        ]),
+        content: SizedBox(width: 760, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(width: double.infinity, padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Theme.of(ctx).colorScheme.primaryContainer.withOpacity(.18),
+                borderRadius: BorderRadius.circular(8)),
+              child: const Text('Create items for your restaurant menu. Select the order types where this item is available.',
+                style: TextStyle(fontSize: 12))),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(child: TextField(controller: name, decoration: const InputDecoration(labelText: 'Name *', border: OutlineInputBorder()))),
+              const SizedBox(width: 12),
+              Expanded(child: DropdownButtonFormField<String>(
+                value: categories.contains(category.text) ? category.text : 'Other',
+                decoration: const InputDecoration(labelText: 'Category *', border: OutlineInputBorder()),
+                items: categories.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                onChanged: (v) => refresh(() => category.text = v ?? 'Other'))),
+            ]),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: TextField(controller: code, decoration: const InputDecoration(labelText: 'Short Code *', border: OutlineInputBorder()))),
+              const SizedBox(width: 12),
+              Expanded(child: TextField(controller: code2, decoration: const InputDecoration(labelText: 'Short Code 2', border: OutlineInputBorder()))),
+            ]),
+            const SizedBox(height: 16),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Choice *', style: TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, children: [
+                  for (final c in ['Veg', 'Non-Veg', 'Egg'])
+                    ChoiceChip(label: Text(c), selected: choice == c, onSelected: (_) => refresh(() => choice = c)),
+                ]),
+              ])),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Order Type *', style: TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, children: [
+                  for (final t in ['Delivery', 'Pickup', 'Dine In'])
+                    FilterChip(label: Text(t), selected: orderTypes.contains(t),
+                      onSelected: (v) => refresh(() { if (v) { orderTypes.add(t); } else { orderTypes.remove(t); } })),
+                ]),
+              ])),
+            ]),
+            const SizedBox(height: 12),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Price (₹) *', border: OutlineInputBorder()))),
+              const SizedBox(width: 12),
+              Expanded(child: TextField(controller: description, maxLines: 3,
+                decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder()))),
+            ]),
+            const SizedBox(height: 12),
+            TextField(controller: tax, keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Item wise Tax (%) *', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('This item has Variations'),
+              value: variations, onChanged: (v) => refresh(() => variations = v)),
+            if (variations) const Text('Variation pricing can be configured later from menu management.',
+              style: TextStyle(fontSize: 12, color: Colors.white60)),
+          ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+        ],
+      )));
+    final itemPrice = double.tryParse(price.text.trim());
+    final taxValue = double.tryParse(tax.text.trim());
+    if (saved == true && name.text.trim().isNotEmpty && code.text.trim().isNotEmpty &&
+        itemPrice != null && itemPrice > 0 && taxValue != null && taxValue >= 0 &&
+        orderTypes.isNotEmpty && mounted) {
       setState(() {
+        final data = <String, dynamic>{
+          'name': name.text.trim(), 'price': itemPrice, 'category': category.text,
+          'shortCode': code.text.trim(), 'shortCode2': code2.text.trim(),
+          'choice': choice, 'orderTypes': orderTypes.toList(), 'description': description.text.trim(),
+          'tax': taxValue, 'hasVariations': variations,
+        };
         if (existing == null) {
-          _menuItems.add({'name': name.text.trim(), 'price': value});
+          _menuItems.add(data);
         } else {
-          existing['name'] = name.text.trim();
-          existing['price'] = value;
+          existing.addAll(data);
         }
       });
       await _saveMenuItems();
+    } else if (saved == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Enter item name, short code, valid price and tax, and select at least one order type.')));
     }
-    name.dispose(); price.dispose();
+    name.dispose(); category.dispose(); code.dispose(); code2.dispose();
+    price.dispose(); description.dispose(); tax.dispose();
   }
 
   Future<void> _savePosBill() async {
