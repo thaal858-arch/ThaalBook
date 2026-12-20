@@ -492,6 +492,7 @@ class _DaybookPageState extends State<DaybookPage> {
   }
 
   String _billPaymentLabel(Bill bill) {
+    if (bill.orderType == 'Dine In' && bill.table.isNotEmpty) return 'Dine In • ${bill.area} • ${bill.table}';
     if (bill.orderType != 'On Store') return bill.orderType;
     if (bill.payments.isEmpty) return bill.mode;
     return bill.payments.entries.map((e) => '${e.key}: ₹${e.value.toStringAsFixed(0)}').join(' + ');
