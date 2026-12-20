@@ -250,7 +250,7 @@ class _DaybookPageState extends State<DaybookPage> {
     if (date == null || !mounted) { startController.dispose(); return; }
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
     if (time == null || !mounted) { startController.dispose(); return; }
-    final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    final accepted = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Day Begin'),
       content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text('Start: ${date.day}/${date.month}/${date.year} • ${time.format(context)}'),
@@ -352,8 +352,9 @@ class _DaybookPageState extends State<DaybookPage> {
           decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
           child: const Row(children: [Icon(Icons.lock_outline), SizedBox(width: 8), Expanded(child: Text('Online Paid • Payment method is managed by the platform.'))])),
       ]))),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save bill'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Cancel')),
+        OutlinedButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Save Only')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, 'print'), child: const Text('Save & Print Bill'))],
     )));
     final amount = double.tryParse(amountController.text.trim());
     final paymentBreakdown = <String,double>{};
@@ -773,6 +774,29 @@ class _DaybookPageState extends State<DaybookPage> {
       title: const Text('Complete Bill'),
       content: SizedBox(width: 400, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Grand Total  ₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const Text('BILL DETAILS', style: TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        ..._cart.entries.map((e) {
+          final item = _menuItems.firstWhere((m) => m['name'] == e.key);
+          final unit = (item['price'] as num).toDouble();
+          final taxRate = (item['tax'] as num?)?.toDouble() ?? 0;
+          final lineTotal = unit * e.value * (1 + taxRate / 100);
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              Expanded(child: Text('${e.key}  × ${e.value}')),
+              Text('₹${lineTotal.toStringAsFixed(2)}'),
+            ]),
+          );
+        }),
+        const Divider(),
+        _billSummaryRow('Subtotal (incl. item tax)', subtotal),
+        _billSummaryRow('Discount', -discount),
+        if (order == 'Delivery' && deliveryCharge > 0) _billSummaryRow('Delivery charge', deliveryCharge),
+        if (containerCharge > 0) _billSummaryRow('Container charge', containerCharge),
+        if (tipAmount > 0) _billSummaryRow('Tip', tipAmount),
+        const Divider(),
+
         const SizedBox(height: 14),
         const Text('ORDER TYPE'),
         Wrap(spacing: 6, runSpacing: 6, children: ['Dine In','Pickup','Delivery'].map((v) => ChoiceChip(label: Text(v), selected: order == v, onSelected: (_) => refresh(() { order = v; split = false; mode = 'Cash'; if (v != 'Dine In') table = ''; }))).toList()),
@@ -806,7 +830,7 @@ class _DaybookPageState extends State<DaybookPage> {
       payments[mode] = total;
     }
     cash.dispose(); card.dispose(); upi.dispose();
-    if (accepted != true || !mounted) return;
+    if (accepted == null || accepted == 'cancel' || !mounted) return;
     if (order == 'Dine In' && (area.isEmpty || table.isEmpty)) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select an area and table for Dine In.'))); return; }
     if (split &&
         ((payments.values.fold<double>(0, (a,b) => a+b) - total).abs() > 0.009 || payments.isEmpty)) {
@@ -840,6 +864,60 @@ class _DaybookPageState extends State<DaybookPage> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bill $number saved successfully.')));
     if (mounted) _resetBillingForm();
     if (printKot && mounted) await _printKot(number.toString(), order, area, table, lines);
+    if (accepted == 'print' && mounted) await _printCustomerBill(number.toString(), order, area, table, lines, total, mode, payments);
+  }
+
+  Widget _billSummaryRow(String label, double value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(children: [
+        Expanded(child: Text(label)),
+        Text('${value < 0 ? '-' : ''}₹${value.abs().toStringAsFixed(2)}'),
+      ]),
+    );
+  }
+
+  Future<void> _printCustomerBill(
+    String number, String order, String area, String table,
+    List<Map<String, dynamic>> lines, double total, String mode,
+    Map<String, double> payments,
+  ) async {
+    final doc = pw.Document();
+    final now = DateTime.now();
+    doc.addPage(pw.Page(
+      pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, (110 + lines.length * 9).clamp(120, 500) * PdfPageFormat.mm, marginAll: 5 * PdfPageFormat.mm),
+      build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        pw.Center(child: pw.Text('THAALBOOK', style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold))),
+        pw.Center(child: pw.Text('CUSTOMER BILL', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))),
+        pw.Divider(),
+        pw.Text('Bill No: $number'),
+        pw.Text('Date: ${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}  ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}'),
+        pw.Text('Order: $order'),
+        if (order == 'Dine In') pw.Text('Table: $area / $table'),
+        if (_customerNameController.text.trim().isNotEmpty) pw.Text('Customer: ${_customerNameController.text.trim()}'),
+        if (_customerMobileController.text.trim().isNotEmpty) pw.Text('Mobile: ${_customerMobileController.text.trim()}'),
+        pw.Divider(),
+        for (final line in lines) pw.Padding(
+          padding: const pw.EdgeInsets.symmetric(vertical: 3),
+          child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
+            pw.Expanded(child: pw.Text('${line['name']}  x${line['quantity']}')),
+            pw.Text('Rs. ${(line['amount'] as num).toStringAsFixed(2)}'),
+          ]),
+        ),
+        pw.Divider(),
+        pw.Text('PAYMENT: $mode', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+        for (final entry in payments.entries) pw.Text('${entry.key}: Rs. ${entry.value.toStringAsFixed(2)}'),
+        pw.Divider(),
+        pw.Text('GRAND TOTAL: Rs. ${total.toStringAsFixed(2)}', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 12),
+        pw.Center(child: pw.Text('Thank you!')),
+      ]),
+    ));
+    try {
+      await Printing.layoutPdf(onLayout: (_) async => doc.save());
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bill print failed: $e')));
+    }
   }
 
   Future<void> _showKotOptions() async {
