@@ -159,6 +159,7 @@ class _DaybookPageState extends State<DaybookPage> {
   final TextEditingController _tipController = TextEditingController(text: '0');
   String _selectedMenuItem = '';
   final TextEditingController _billingQtyController = TextEditingController(text: '1');
+  final FocusNode _billingQtyFocusNode = FocusNode();
   final List<String> _modes = ['Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
   String _orderType = 'On Store';
@@ -915,24 +916,33 @@ class _DaybookPageState extends State<DaybookPage> {
                 return _menuItems.where((m) {
                   final available = (m['orderTypes'] as List?)?.contains(_billingOrderType) ?? true;
                   final name = m['name'].toString().toLowerCase();
-                  return available && (query.isEmpty || name.contains(query));
+                  final shortCode = (m['shortCode'] ?? '').toString().toLowerCase();
+                  final shortCode2 = (m['shortCode2'] ?? '').toString().toLowerCase();
+                  return available && (query.isEmpty || name.contains(query) ||
+                    shortCode.contains(query) || shortCode2.contains(query));
                 }).map((m) => m['name'].toString());
               },
               displayStringForOption: (option) => option,
-              onSelected: (value) => setState(() => _selectedMenuItem = value),
+              onSelected: (value) {
+                setState(() => _selectedMenuItem = value);
+                _billingQtyController.selection = TextSelection(
+                  baseOffset: 0, extentOffset: _billingQtyController.text.length);
+                _billingQtyFocusNode.requestFocus();
+              },
               fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
                 return TextField(
                   controller: controller,
                   focusNode: focusNode,
+                  textInputAction: TextInputAction.search,
                   decoration: const InputDecoration(
                     labelText: 'Search / Select Item',
-                    hintText: 'Type item name to search',
+                    hintText: 'Type item name or short code',
                     prefixIcon: Icon(Icons.search),
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
                   onChanged: (value) {
-                    if (_selectedMenuItem != value) {
+                    if (_selectedMenuItem.isNotEmpty) {
                       setState(() => _selectedMenuItem = '');
                     }
                   },
@@ -944,7 +954,7 @@ class _DaybookPageState extends State<DaybookPage> {
                   elevation: 8,
                   borderRadius: BorderRadius.circular(10),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxHeight: 260, maxWidth: 650),
+                    constraints: const BoxConstraints(maxHeight: 300, maxWidth: 700),
                     child: ListView.builder(
                       padding: EdgeInsets.zero,
                       shrinkWrap: true,
@@ -952,9 +962,14 @@ class _DaybookPageState extends State<DaybookPage> {
                       itemBuilder: (context, index) {
                         final name = options.elementAt(index);
                         final item = _menuItems.firstWhere((m) => m['name'] == name);
+                        final code = (item['shortCode'] ?? '').toString();
+                        final code2 = (item['shortCode2'] ?? '').toString();
                         return ListTile(
                           dense: true,
                           title: Text(name),
+                          subtitle: code.isEmpty && code2.isEmpty
+                            ? null
+                            : Text([if (code.isNotEmpty) code, if (code2.isNotEmpty) code2].join(' • ')),
                           trailing: Text('₹${(item['price'] as num).toStringAsFixed(2)}'),
                           onTap: () => onSelected(name),
                         );
@@ -967,7 +982,9 @@ class _DaybookPageState extends State<DaybookPage> {
             const SizedBox(width: 8),
             SizedBox(width: 105, child: TextField(
               controller: _billingQtyController,
+              focusNode: _billingQtyFocusNode,
               keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
               decoration: const InputDecoration(labelText: 'Qty', border: OutlineInputBorder(), isDense: true),
             )),
             const SizedBox(width: 8),
