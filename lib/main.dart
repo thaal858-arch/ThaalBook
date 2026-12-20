@@ -865,8 +865,10 @@ class _DaybookPageState extends State<DaybookPage> {
     final mobile = _customerMobileController.text.trim();
     final address = _customerAddressController.text.trim();
     final locality = _customerLocalityController.text.trim();
+    final noteLines = note.isEmpty ? 0 : (note.length / 30).ceil();
+    final paperHeight = (85 + lines.length * 10 + noteLines * 5).clamp(100, 450).toDouble() * PdfPageFormat.mm;
     doc.addPage(pw.Page(
-      pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, 500 * PdfPageFormat.mm, marginAll: 5 * PdfPageFormat.mm),
+      pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, paperHeight, marginAll: 5 * PdfPageFormat.mm),
       build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
         pw.Center(child: pw.Text('THAALBOOK', style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold))),
         pw.Center(child: pw.Text('KITCHEN ORDER TICKET', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))),
