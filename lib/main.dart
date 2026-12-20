@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -723,7 +724,7 @@ class _DaybookPageState extends State<DaybookPage> {
     price.dispose(); description.dispose(); tax.dispose();
   }
 
-  Future<void> _savePosBill() async {
+  Future<void> _savePosBill({bool printKot = false}) async {
     if (_shopDay == null || _shopDay!['endAt'] != null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please begin an active shop day first.')));
       return;
@@ -826,6 +827,72 @@ class _DaybookPageState extends State<DaybookPage> {
     });
     await _save(); await _saveShopDay();
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bill $number saved successfully.')));
+    if (printKot && mounted) await _printKot(number.toString(), order, area, table, lines);
+  }
+
+  Future<void> _showKotOptions() async {
+    if (_cart.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add at least one item before sending KOT.')));
+      return;
+    }
+    final choice = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Send Kitchen Order Ticket?'),
+      content: const Text('Choose how to handle this KOT.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Cancel')),
+        OutlinedButton(onPressed: () => Navigator.pop(ctx, 'print'), child: const Text('Print Only')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Save with KOT')),
+      ],
+    ));
+    if (!mounted || choice == null || choice == 'cancel') return;
+    final lines = _cart.entries.map((e) {
+      final item = _menuItems.firstWhere((m) => m['name'] == e.key);
+      return {'name': e.key, 'quantity': e.value, 'price': (item['price'] as num).toDouble(), 'amount': (item['price'] as num).toDouble() * e.value};
+    }).toList();
+    if (choice == 'print') {
+      final ticket = 'TEMP-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+      await _printKot(ticket, _billingOrderType, _selectedArea, _selectedTable, lines);
+    } else {
+      await _savePosBill(printKot: true);
+    }
+  }
+
+  Future<void> _printKot(String ticket, String order, String area, String table, List<Map<String, dynamic>> lines) async {
+    final now = DateTime.now();
+    final doc = pw.Document();
+    final note = _orderNoteController.text.trim();
+    final customer = _customerNameController.text.trim();
+    final mobile = _customerMobileController.text.trim();
+    final address = _customerAddressController.text.trim();
+    final locality = _customerLocalityController.text.trim();
+    doc.addPage(pw.Page(
+      pageFormat: PdfPageFormat(80 * PdfPageFormat.mm, 500 * PdfPageFormat.mm, marginAll: 5 * PdfPageFormat.mm),
+      build: (_) => pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.stretch, children: [
+        pw.Center(child: pw.Text('THAALBOOK', style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold))),
+        pw.Center(child: pw.Text('KITCHEN ORDER TICKET', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))),
+        pw.Divider(thickness: 1.5),
+        pw.Text('KOT / ORDER: $ticket', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+        pw.Text('Date: ${now.day.toString().padLeft(2, '0')}/${now.month.toString().padLeft(2, '0')}/${now.year}  ${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}', style: const pw.TextStyle(fontSize: 9)),
+        pw.SizedBox(height: 5),
+        pw.Text('TYPE: ${order.toUpperCase()}', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+        if (order == 'Dine In') pw.Text('TABLE: $area / $table', style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+        if (customer.isNotEmpty) pw.Text('CUSTOMER: $customer', style: const pw.TextStyle(fontSize: 10)),
+        if (mobile.isNotEmpty) pw.Text('MOBILE: $mobile', style: const pw.TextStyle(fontSize: 10)),
+        if (address.isNotEmpty || locality.isNotEmpty) pw.Text('ADDRESS: ${[address, locality].where((v) => v.isNotEmpty).join(', ')}', style: const pw.TextStyle(fontSize: 9)),
+        pw.Divider(),
+        pw.Row(children: [pw.Expanded(flex: 5, child: pw.Text('ITEM', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10))), pw.SizedBox(width: 35, child: pw.Text('QTY', textAlign: pw.TextAlign.right, style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10)))]),
+        pw.Divider(),
+        for (final item in lines) pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 4), child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [pw.Expanded(flex: 5, child: pw.Text(item['name'].toString(), style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold))), pw.SizedBox(width: 35, child: pw.Text(item['quantity'].toString(), textAlign: pw.TextAlign.right, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)))])),
+        if (note.isNotEmpty) ...[pw.Divider(), pw.Text('ORDER NOTE:', style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold)), pw.Text(note, style: const pw.TextStyle(fontSize: 10))],
+        pw.Divider(thickness: 1.5),
+        pw.Center(child: pw.Text('--- KITCHEN COPY ---', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold))),
+      ]),
+    ));
+    try {
+      await Printing.layoutPdf(onLayout: (_) async => doc.save(), name: 'KOT_$ticket');
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('KOT printing failed: $e')));
+    }
   }
 
   Widget _billingPage() {
@@ -934,7 +1001,16 @@ class _DaybookPageState extends State<DaybookPage> {
               fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
                 _billingSearchController = controller;
                 _billingSearchFocusNode = focusNode;
-                return TextField(
+                return Focus(
+                  onKeyEvent: (node, event) {
+                    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.enter &&
+                        HardwareKeyboard.instance.isControlPressed && controller.text.trim().isEmpty) {
+                      _showKotOptions();
+                      return KeyEventResult.handled;
+                    }
+                    return KeyEventResult.ignored;
+                  },
+                  child: TextField(
                   controller: controller,
                   focusNode: focusNode,
                   textInputAction: TextInputAction.search,
@@ -951,7 +1027,7 @@ class _DaybookPageState extends State<DaybookPage> {
                     }
                   },
                   onSubmitted: (_) => onSubmitted(),
-                );
+                ));
               },
               optionsViewBuilder: (context, onSelected, options) => Align(
                 alignment: Alignment.topLeft,
