@@ -1265,6 +1265,32 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
     await _clearAfterSave();
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Closing saved and PDF created: ' + filePath)));
   }
+  Future<void> _reset() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF101010),
+        title: const Text('Reset Closing Sheet?'),
+        content: Text('All entered values for $_dateKey will be cleared. Closing History will not be deleted.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() => _loading = true);
+    for (final c in _fields) { c.clear(); }
+    _branch.text = 'HMT KLAMASSERY';
+    _opening.text = '2000';
+    await _save();
+    if (mounted) setState(() => _loading = false);
+  }
+
   @override void dispose(){
     for(final c in _fields){c.removeListener(_changed);c.dispose();}
     for(final node in _fieldFocus.values){node.dispose();}
@@ -1281,6 +1307,7 @@ class _ClosingSheetPageState extends State<ClosingSheetPage> {
           Wrap(spacing:8,runSpacing:8,children:[
             OutlinedButton.icon(onPressed:_pickDate,icon:const Icon(Icons.calendar_month),label:Text(_dateKey)),
             OutlinedButton.icon(onPressed:_showHistory,icon:const Icon(Icons.history),label:const Text('History')),
+            OutlinedButton.icon(onPressed:_reset,icon:const Icon(Icons.restart_alt),label:const Text('Reset'),style:OutlinedButton.styleFrom(foregroundColor:Colors.redAccent)),
             FilledButton.icon(focusNode:_pdfFocus,onPressed:_pdf,icon:const Icon(Icons.picture_as_pdf),label:const Text('Save PDF')),
           ]),
         ]),
