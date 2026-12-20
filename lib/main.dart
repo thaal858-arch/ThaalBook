@@ -877,7 +877,8 @@ class _DaybookPageState extends State<DaybookPage> {
       'customerMobile': _customerMobileController.text, 'customerAddress': _customerAddressController.text,
       'customerLocality': _customerLocalityController.text, 'orderNote': _orderNoteController.text,
     };
-    setState(() { _kotOrders.insert(0, draft); _resetBillingForm(); });
+    setState(() { _kotOrders.insert(0, draft); });
+    _resetBillingForm();
     await _saveKotOrders();
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('KOT saved to Recent Orders.')));
   }
