@@ -158,6 +158,7 @@ class _DaybookPageState extends State<DaybookPage> {
   final TextEditingController _containerChargeController = TextEditingController(text: '0');
   final TextEditingController _tipController = TextEditingController(text: '0');
   String _selectedMenuItem = '';
+  final TextEditingController _billingQtyController = TextEditingController(text: '1');
   final List<String> _modes = ['Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
   String _orderType = 'On Store';
@@ -906,16 +907,85 @@ class _DaybookPageState extends State<DaybookPage> {
             ],
           ]),
           const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: DropdownButtonFormField<String>(
-              value: _menuItems.any((m) => m['name'] == _selectedMenuItem) ? _selectedMenuItem : null,
-              decoration: const InputDecoration(labelText: 'Search / Select Item', border: OutlineInputBorder(), isDense: true),
-              items: _menuItems.where((m) => (m['orderTypes'] as List?)?.contains(_billingOrderType) ?? true).map((m) => DropdownMenuItem<String>(
-                value: m['name'].toString(), child: Text('${m['name']}  •  ₹${(m['price'] as num).toStringAsFixed(2)}'))).toList(),
-              onChanged: (v) => setState(() => _selectedMenuItem = v ?? ''))),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(flex: 6, child: Autocomplete<String>(
+              initialValue: TextEditingValue(text: _selectedMenuItem),
+              optionsBuilder: (value) {
+                final query = value.text.trim().toLowerCase();
+                return _menuItems.where((m) {
+                  final available = (m['orderTypes'] as List?)?.contains(_billingOrderType) ?? true;
+                  final name = m['name'].toString().toLowerCase();
+                  return available && (query.isEmpty || name.contains(query));
+                }).map((m) => m['name'].toString());
+              },
+              displayStringForOption: (option) => option,
+              onSelected: (value) => setState(() => _selectedMenuItem = value),
+              fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
+                return TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  decoration: const InputDecoration(
+                    labelText: 'Search / Select Item',
+                    hintText: 'Type item name to search',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                  onChanged: (value) {
+                    if (_selectedMenuItem != value) {
+                      setState(() => _selectedMenuItem = '');
+                    }
+                  },
+                );
+              },
+              optionsViewBuilder: (context, onSelected, options) => Align(
+                alignment: Alignment.topLeft,
+                child: Material(
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(10),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 260, maxWidth: 650),
+                    child: ListView.builder(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      itemCount: options.length,
+                      itemBuilder: (context, index) {
+                        final name = options.elementAt(index);
+                        final item = _menuItems.firstWhere((m) => m['name'] == name);
+                        return ListTile(
+                          dense: true,
+                          title: Text(name),
+                          trailing: Text('₹${(item['price'] as num).toStringAsFixed(2)}'),
+                          onTap: () => onSelected(name),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            )),
             const SizedBox(width: 8),
-            FilledButton.icon(onPressed: _selectedMenuItem.isEmpty ? null : () => setState(() => _cart[_selectedMenuItem] = (_cart[_selectedMenuItem] ?? 0) + 1),
-              icon: const Icon(Icons.add), label: const Text('Add Item')),
+            SizedBox(width: 105, child: TextField(
+              controller: _billingQtyController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Qty', border: OutlineInputBorder(), isDense: true),
+            )),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: _selectedMenuItem.isEmpty ? null : () {
+                final qty = int.tryParse(_billingQtyController.text.trim()) ?? 0;
+                if (qty < 1) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid quantity.')));
+                  return;
+                }
+                setState(() {
+                  _cart[_selectedMenuItem] = (_cart[_selectedMenuItem] ?? 0) + qty;
+                  _billingQtyController.text = '1';
+                });
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Add Item'),
+            ),
           ]),
           const SizedBox(height: 10),
           Container(color: const Color(0xFF9F2437), padding: const EdgeInsets.all(10), child: const Row(children: [
