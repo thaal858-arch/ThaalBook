@@ -160,6 +160,8 @@ class _DaybookPageState extends State<DaybookPage> {
   String _selectedMenuItem = '';
   final TextEditingController _billingQtyController = TextEditingController(text: '1');
   final FocusNode _billingQtyFocusNode = FocusNode();
+  FocusNode? _billingSearchFocusNode;
+  TextEditingController? _billingSearchController;
   final List<String> _modes = ['Cash', 'UPI', 'Card', 'Swiggy', 'Zomato', 'Bank Transfer', 'Credit', 'Others'];
   String _mode = 'Cash';
   String _orderType = 'On Store';
@@ -930,6 +932,8 @@ class _DaybookPageState extends State<DaybookPage> {
                 _billingQtyFocusNode.requestFocus();
               },
               fieldViewBuilder: (context, controller, focusNode, onSubmitted) {
+                _billingSearchController = controller;
+                _billingSearchFocusNode = focusNode;
                 return TextField(
                   controller: controller,
                   focusNode: focusNode,
@@ -986,6 +990,20 @@ class _DaybookPageState extends State<DaybookPage> {
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               decoration: const InputDecoration(labelText: 'Qty', border: OutlineInputBorder(), isDense: true),
+              onSubmitted: (_) {
+                final qty = int.tryParse(_billingQtyController.text.trim()) ?? 0;
+                if (_selectedMenuItem.isEmpty || qty < 1) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select an item and enter a valid quantity.')));
+                  return;
+                }
+                setState(() {
+                  _cart[_selectedMenuItem] = (_cart[_selectedMenuItem] ?? 0) + qty;
+                  _selectedMenuItem = '';
+                  _billingQtyController.text = '1';
+                  _billingSearchController?.clear();
+                });
+                _billingSearchFocusNode?.requestFocus();
+              },
             )),
             const SizedBox(width: 8),
             FilledButton.icon(
@@ -997,8 +1015,11 @@ class _DaybookPageState extends State<DaybookPage> {
                 }
                 setState(() {
                   _cart[_selectedMenuItem] = (_cart[_selectedMenuItem] ?? 0) + qty;
+                  _selectedMenuItem = '';
                   _billingQtyController.text = '1';
+                  _billingSearchController?.clear();
                 });
+                _billingSearchFocusNode?.requestFocus();
               },
               icon: const Icon(Icons.add),
               label: const Text('Add Item'),
