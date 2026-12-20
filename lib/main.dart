@@ -597,8 +597,8 @@ class _DaybookPageState extends State<DaybookPage> {
       return sum + (item['price'] as num).toDouble() * e.value;
     });
     final discount = double.tryParse(_discountController.text.trim()) ?? 0;
-    if (discount < 0 || discount > subtotal) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid discount amount.')));
+    if (discount < 0 || discount > subtotal || subtotal - discount <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid discount amount and keep the grand total above zero.')));
       return;
     }
     final total = subtotal - discount;
@@ -693,7 +693,7 @@ class _DaybookPageState extends State<DaybookPage> {
           subtitle: Text('₹${price.toStringAsFixed(2)}'),
           leading: CircleAvatar(child: Text(name.isEmpty ? '?' : name[0].toUpperCase())),
           trailing: Wrap(mainAxisSize: MainAxisSize.min, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            IconButton(tooltip: 'Edit item', onPressed: () => _addMenuItem(existing: item), icon: const Icon(Icons.edit_outlined)),
+            IconButton(tooltip: 'Edit item', onPressed: qty > 0 ? null : () => _addMenuItem(existing: item), icon: const Icon(Icons.edit_outlined)),
             IconButton(onPressed: qty == 0 ? null : () => setState(() { if (qty == 1) { _cart.remove(name); } else { _cart[name] = qty - 1; } }), icon: const Icon(Icons.remove_circle_outline)),
             Text('$qty', style: const TextStyle(fontWeight: FontWeight.bold)),
             IconButton(onPressed: () => setState(() => _cart[name] = qty + 1), icon: const Icon(Icons.add_circle_outline)),
@@ -871,7 +871,7 @@ class _DaybookPageState extends State<DaybookPage> {
            _ => const Color(0xFF202020),
          }, child: Icon(Icons.receipt_long, color: _orderTypeColor(b.orderType))),
         title: Text('Bill ${b.number}  •  ₹${b.amount.toStringAsFixed(2)}'),
-        subtitle: Text('${_billDateTime(b) == null ? b.time : TimeOfDay.fromDateTime(_billDateTime(b)!).format(context)}  •  ${b.orderType}  •  ${_billPaymentLabel(b)}\\nBill Entry'),
+        subtitle: Text('${_billDateTime(b) == null ? b.time : TimeOfDay.fromDateTime(_billDateTime(b)!).format(context)}  •  ${b.orderType}  •  ${_billPaymentLabel(b)}\\n${b.items.isEmpty ? 'Bill Entry' : b.items.map((i) => '${i['name']} × ${i['quantity']}').join(', ')}'),
         isThreeLine: true,
       ))),
     ]);
