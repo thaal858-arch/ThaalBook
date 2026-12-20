@@ -16,7 +16,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('ThaalBook'), findsOneWidget);
-    expect(find.text('Daybook'), findsOneWidget);
+    await tester.tap(find.text('Daybook'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Shop Working Hours'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Day Begin'), findsOneWidget);
   });
