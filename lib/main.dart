@@ -950,6 +950,7 @@ class _DaybookPageState extends State<DaybookPage> {
                       setState(() => _selectedMenuItem = '');
                     }
                   },
+                  onSubmitted: (_) => onSubmitted(),
                 );
               },
               optionsViewBuilder: (context, onSelected, options) => Align(
@@ -964,12 +965,16 @@ class _DaybookPageState extends State<DaybookPage> {
                       shrinkWrap: true,
                       itemCount: options.length,
                       itemBuilder: (context, index) {
+                        final highlightedIndex = AutocompleteHighlightedOption.of(context);
+                        final isHighlighted = highlightedIndex == index;
                         final name = options.elementAt(index);
                         final item = _menuItems.firstWhere((m) => m['name'] == name);
                         final code = (item['shortCode'] ?? '').toString();
                         final code2 = (item['shortCode2'] ?? '').toString();
                         return ListTile(
                           dense: true,
+                          selected: isHighlighted,
+                          selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
                           title: Text(name),
                           subtitle: code.isEmpty && code2.isEmpty
                             ? null
