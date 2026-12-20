@@ -847,27 +847,12 @@ class _DaybookPageState extends State<DaybookPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add at least one item before sending KOT.')));
       return;
     }
-    final choice = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Send Kitchen Order Ticket?'),
-      content: const Text('Choose how to handle this KOT.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, 'cancel'), child: const Text('Cancel')),
-        OutlinedButton(onPressed: () => Navigator.pop(ctx, 'print'), child: const Text('Print Only')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('Save with KOT')),
-      ],
-    ));
-    if (!mounted || choice == null || choice == 'cancel') return;
     final lines = _cart.entries.map((e) {
       final item = _menuItems.firstWhere((m) => m['name'] == e.key);
       final price = (item['price'] as num).toDouble();
       return <String, dynamic>{'name': e.key, 'quantity': e.value, 'price': price, 'amount': price * e.value};
     }).toList();
     final ticket = 'KOT-${DateTime.now().millisecondsSinceEpoch}';
-    if (choice == 'print') {
-      await _printKot(ticket, _billingOrderType, _selectedArea, _selectedTable, lines);
-      return;
-    }
-    await _printKot(ticket, _billingOrderType, _selectedArea, _selectedTable, lines);
     final draft = <String, dynamic>{
       'id': ticket, 'ticket': ticket, 'createdAt': DateTime.now().toIso8601String(),
       'orderType': _billingOrderType, 'area': _selectedArea, 'table': _selectedTable,
@@ -877,10 +862,28 @@ class _DaybookPageState extends State<DaybookPage> {
       'customerMobile': _customerMobileController.text, 'customerAddress': _customerAddressController.text,
       'customerLocality': _customerLocalityController.text, 'orderNote': _orderNoteController.text,
     };
+
+    // Save the pending KOT first, then print it and confirm the save.
     setState(() { _kotOrders.insert(0, draft); });
-    _resetBillingForm();
     await _saveKotOrders();
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('KOT saved to Recent Orders.')));
+    if (!mounted) return;
+    _resetBillingForm();
+    await _printKot(ticket, draft['orderType'] as String,
+        draft['area'] as String, draft['table'] as String, lines);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('KOT Saved'),
+        content: Text('$ticket has been saved and added to Recent Orders.'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _resetBillingForm() {
