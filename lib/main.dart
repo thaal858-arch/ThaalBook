@@ -144,6 +144,8 @@ class DaybookPage extends StatefulWidget {
 
 class _DaybookPageState extends State<DaybookPage> {
   final List<Bill> _bills = [];
+  final List<Map<String, dynamic>> _kotOrders = [];
+  String? _activeKotId;
   final List<Map<String, dynamic>> _menuItems = [];
   final Map<String, int> _cart = {};
   final List<Map<String, dynamic>> _tableAreas = [];
@@ -191,10 +193,16 @@ class _DaybookPageState extends State<DaybookPage> {
     if (areasRaw != null) { _tableAreas.addAll((jsonDecode(areasRaw) as List).map((e) => Map<String, dynamic>.from(e as Map))); }
     else { _tableAreas.add({'name': 'Main Hall', 'tables': List<String>.generate(10, (i) => 'Table ${i + 1}')}); }
     if (_tableAreas.isNotEmpty) _selectedArea = _tableAreas.first['name'].toString();
+    final kotRaw = p.getString('pos_kot_orders') ?? '[]';
+    _kotOrders.addAll((jsonDecode(kotRaw) as List).map((e) => Map<String, dynamic>.from(e as Map)));
     final raw = p.getString('bills') ?? '[]';
     final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
     if (!mounted) return;
     setState(() { _bills.addAll(list.map(Bill.fromJson)); _loading = false; });
+  }
+  Future<void> _saveKotOrders() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('pos_kot_orders', jsonEncode(_kotOrders));
   }
   Future<void> _saveMenuItems() async {
     final p = await SharedPreferences.getInstance();
@@ -823,11 +831,14 @@ class _DaybookPageState extends State<DaybookPage> {
         orderNote: _orderNoteController.text.trim()));
       _selectedArea = area; _selectedTable = table;
       _shopDay!['nextNumber'] = number + 1;
+      if (_activeKotId != null) _kotOrders.removeWhere((o) => o['id'] == _activeKotId);
       _cart.clear();
+      _activeKotId = null;
       _discountController.text = '0';
     });
-    await _save(); await _saveShopDay();
+    await _save(); await _saveShopDay(); await _saveKotOrders();
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Bill $number saved successfully.')));
+    if (mounted) _resetBillingForm();
     if (printKot && mounted) await _printKot(number.toString(), order, area, table, lines);
   }
 
@@ -848,14 +859,96 @@ class _DaybookPageState extends State<DaybookPage> {
     if (!mounted || choice == null || choice == 'cancel') return;
     final lines = _cart.entries.map((e) {
       final item = _menuItems.firstWhere((m) => m['name'] == e.key);
-      return {'name': e.key, 'quantity': e.value, 'price': (item['price'] as num).toDouble(), 'amount': (item['price'] as num).toDouble() * e.value};
+      final price = (item['price'] as num).toDouble();
+      return <String, dynamic>{'name': e.key, 'quantity': e.value, 'price': price, 'amount': price * e.value};
     }).toList();
+    final ticket = 'KOT-${DateTime.now().millisecondsSinceEpoch}';
     if (choice == 'print') {
-      final ticket = 'TEMP-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
       await _printKot(ticket, _billingOrderType, _selectedArea, _selectedTable, lines);
-    } else {
-      await _savePosBill(printKot: true);
+      return;
     }
+    await _printKot(ticket, _billingOrderType, _selectedArea, _selectedTable, lines);
+    final draft = <String, dynamic>{
+      'id': ticket, 'ticket': ticket, 'createdAt': DateTime.now().toIso8601String(),
+      'orderType': _billingOrderType, 'area': _selectedArea, 'table': _selectedTable,
+      'items': lines, 'discount': _discountController.text,
+      'deliveryCharge': _deliveryChargeController.text, 'containerCharge': _containerChargeController.text,
+      'tip': _tipController.text, 'customerName': _customerNameController.text,
+      'customerMobile': _customerMobileController.text, 'customerAddress': _customerAddressController.text,
+      'customerLocality': _customerLocalityController.text, 'orderNote': _orderNoteController.text,
+    };
+    setState(() { _kotOrders.insert(0, draft); _resetBillingForm(); });
+    await _saveKotOrders();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('KOT saved to Recent Orders.')));
+  }
+
+  void _resetBillingForm() {
+    setState(() {
+      _cart.clear(); _activeKotId = null; _billingOrderType = 'Dine In';
+      _selectedTable = ''; _discountController.text = '0';
+      _deliveryChargeController.text = '0'; _containerChargeController.text = '0'; _tipController.text = '0';
+      _customerNameController.clear(); _customerMobileController.clear();
+      _customerAddressController.clear(); _customerLocalityController.clear(); _orderNoteController.clear();
+      _selectedMenuItem = ''; _quantityController.text = '1';
+      _billingSearchController?.clear();
+    });
+  }
+
+  void _openKotOrder(Map<String, dynamic> draft) {
+    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: Text('KOT ${draft['ticket'] ?? ''}'),
+      content: const Text('Choose an action for this pending kitchen order.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        OutlinedButton(onPressed: () {
+          Navigator.pop(ctx);
+          setState(() {
+            _cart.clear();
+            for (final raw in (draft['items'] as List? ?? [])) {
+              final item = Map<String, dynamic>.from(raw as Map);
+              _cart[item['name'].toString()] = (item['quantity'] as num).toInt();
+            }
+            _activeKotId = draft['id'].toString();
+            _billingOrderType = draft['orderType']?.toString() ?? 'Dine In';
+            _selectedArea = draft['area']?.toString() ?? _selectedArea;
+            _selectedTable = draft['table']?.toString() ?? '';
+            _discountController.text = draft['discount']?.toString() ?? '0';
+            _deliveryChargeController.text = draft['deliveryCharge']?.toString() ?? '0';
+            _containerChargeController.text = draft['containerCharge']?.toString() ?? '0';
+            _tipController.text = draft['tip']?.toString() ?? '0';
+            _customerNameController.text = draft['customerName']?.toString() ?? '';
+            _customerMobileController.text = draft['customerMobile']?.toString() ?? '';
+            _customerAddressController.text = draft['customerAddress']?.toString() ?? '';
+            _customerLocalityController.text = draft['customerLocality']?.toString() ?? '';
+            _orderNoteController.text = draft['orderNote']?.toString() ?? '';
+          });
+        }, child: const Text('Edit Order')),
+        FilledButton(onPressed: () {
+          Navigator.pop(ctx);
+          setState(() {
+            _cart.clear();
+            for (final raw in (draft['items'] as List? ?? [])) {
+              final item = Map<String, dynamic>.from(raw as Map);
+              _cart[item['name'].toString()] = (item['quantity'] as num).toInt();
+            }
+            _activeKotId = draft['id'].toString();
+            _billingOrderType = draft['orderType']?.toString() ?? 'Dine In';
+            _selectedArea = draft['area']?.toString() ?? _selectedArea;
+            _selectedTable = draft['table']?.toString() ?? '';
+            _discountController.text = draft['discount']?.toString() ?? '0';
+            _deliveryChargeController.text = draft['deliveryCharge']?.toString() ?? '0';
+            _containerChargeController.text = draft['containerCharge']?.toString() ?? '0';
+            _tipController.text = draft['tip']?.toString() ?? '0';
+            _customerNameController.text = draft['customerName']?.toString() ?? '';
+            _customerMobileController.text = draft['customerMobile']?.toString() ?? '';
+            _customerAddressController.text = draft['customerAddress']?.toString() ?? '';
+            _customerLocalityController.text = draft['customerLocality']?.toString() ?? '';
+            _orderNoteController.text = draft['orderNote']?.toString() ?? '';
+          });
+          _savePosBill();
+        }, child: const Text('Print Bill / Payment')),
+      ],
+    ));
   }
 
   Future<void> _printKot(String ticket, String order, String area, String table, List<Map<String, dynamic>> lines) async {
@@ -911,6 +1004,7 @@ class _DaybookPageState extends State<DaybookPage> {
 
   Widget _billingPage() {
     final recent = _bills.where(_isToday).take(30).toList();
+    final pendingKots = _kotOrders.toList();
     final area = _tableAreas.where((a) => a['name'] == _selectedArea).firstOrNull;
     final tables = area == null ? <String>[] : (area['tables'] as List).map((e) => e.toString()).toList();
     final subtotal = _cart.entries.fold<double>(0, (sum, e) {
@@ -951,13 +1045,20 @@ class _DaybookPageState extends State<DaybookPage> {
         SizedBox(width: 220, child: Card(margin: EdgeInsets.zero, child: Column(children: [
           const Padding(padding: EdgeInsets.all(12), child: Row(children: [Icon(Icons.receipt_long), SizedBox(width: 8), Text('RECENT ORDERS', style: TextStyle(fontWeight: FontWeight.w800))])),
           const Divider(height: 1),
-          Expanded(child: recent.isEmpty ? const Center(child: Text('No orders yet')) : ListView.builder(
-            itemCount: recent.length, itemBuilder: (context, i) {
-              final bill = recent[i];
-              return ListTile(dense: true, title: Text('#${bill.number}'),
-                subtitle: Text(bill.orderType == 'Dine In' ? '${bill.area} • ${bill.table}' : bill.orderType),
-                trailing: Text('₹${bill.amount.toStringAsFixed(0)}'), onTap: () => _editBill(bill));
-            })),
+          Expanded(child: pendingKots.isEmpty && recent.isEmpty ? const Center(child: Text('No orders yet')) : ListView(children: [
+            if (pendingKots.isNotEmpty) ...[
+              const Padding(padding: EdgeInsets.all(8), child: Text('PENDING KOT', style: TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.w800))),
+              for (final kot in pendingKots) ListTile(dense: true, leading: const Icon(Icons.soup_kitchen, color: Colors.orangeAccent),
+                title: Text(kot['ticket']?.toString() ?? 'KOT'),
+                subtitle: Text(kot['orderType'] == 'Dine In' ? '${kot['area']} • ${kot['table']}' : kot['orderType']?.toString() ?? ''),
+                trailing: const Icon(Icons.chevron_right), onTap: () => _openKotOrder(kot)),
+              const Divider(),
+            ],
+            if (recent.isNotEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('COMPLETED BILLS', style: TextStyle(fontWeight: FontWeight.w800))),
+            for (final bill in recent) ListTile(dense: true, title: Text('#${bill.number}'),
+              subtitle: Text(bill.orderType == 'Dine In' ? '${bill.area} • ${bill.table}' : bill.orderType),
+              trailing: Text('₹${bill.amount.toStringAsFixed(0)}'), onTap: () => _editBill(bill)),
+          ])),
         ]))),
         const SizedBox(width: 10),
         Expanded(child: Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(14), child: ListView(children: [
