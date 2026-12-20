@@ -750,7 +750,7 @@ class _DaybookPageState extends State<DaybookPage> {
             const SizedBox(height: 5),
             Text(table, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
-            if (occupied) Text('₹${savedBill.amount.toStringAsFixed(0)}',
+            if (savedBill != null) Text('₹${savedBill.amount.toStringAsFixed(0)}',
               style: const TextStyle(fontSize: 11, color: Color(0xFFB8EBC7))),
             if (!occupied) Text(ac ? 'AC' : 'NON AC',
               style: const TextStyle(fontSize: 10, color: Color(0xFF9AA6B2))),
