@@ -730,7 +730,9 @@ class _DaybookPageState extends State<DaybookPage> {
     }
     final subtotal = _cart.entries.fold<double>(0, (sum, e) {
       final item = _menuItems.firstWhere((m) => m['name'] == e.key);
-      return sum + (item['price'] as num).toDouble() * e.value;
+      final price = (item['price'] as num).toDouble();
+      final tax = (item['tax'] as num?)?.toDouble() ?? 0;
+      return sum + price * e.value + price * e.value * tax / 100;
     });
     final discount = double.tryParse(_discountController.text.trim()) ?? 0;
     if (discount < 0 || discount > subtotal || subtotal - discount <= 0) {
@@ -830,19 +832,31 @@ class _DaybookPageState extends State<DaybookPage> {
       final item = _menuItems.firstWhere((m) => m['name'] == e.key);
       return sum + (item['price'] as num).toDouble() * e.value;
     });
+    final taxTotal = _cart.entries.fold<double>(0, (sum, e) {
+      final item = _menuItems.firstWhere((m) => m['name'] == e.key);
+      final rate = (item['tax'] as num?)?.toDouble() ?? 0;
+      return sum + (item['price'] as num).toDouble() * e.value * rate / 100;
+    });
     final discount = double.tryParse(_discountController.text) ?? 0;
     final delivery = _billingOrderType == 'Delivery' ? (double.tryParse(_deliveryChargeController.text) ?? 0) : 0;
     final container = double.tryParse(_containerChargeController.text) ?? 0;
     final tip = double.tryParse(_tipController.text) ?? 0;
-    final grand = (subtotal - discount + delivery + container + tip).clamp(0, double.infinity).toDouble();
-    Widget input(TextEditingController c, String label, {double width = 180, TextInputType? keyboard}) =>
+    final grand = (subtotal + taxTotal - discount + delivery + container + tip).clamp(0, double.infinity).toDouble();
+    Widget field(TextEditingController c, String label, {double width = 180, TextInputType? keyboard}) =>
       SizedBox(width: width, child: TextField(controller: c, keyboardType: keyboard,
         decoration: InputDecoration(labelText: label, border: const OutlineInputBorder(), isDense: true),
         onChanged: (_) => setState(() {})));
-    Widget charge(TextEditingController c, String label) => input(c, label, width: 145, keyboard: const TextInputType.numberWithOptions(decimal: true));
+    Widget charge(TextEditingController c, String label) => field(c, label, width: 150, keyboard: const TextInputType.numberWithOptions(decimal: true));
+    Widget totalLine(String label, double amount, {bool strong = false}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5), child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Text(label, style: TextStyle(fontWeight: strong ? FontWeight.w800 : FontWeight.normal)),
+        const SizedBox(width: 18), SizedBox(width: 105, child: Text('₹${amount.toStringAsFixed(2)}',
+          textAlign: TextAlign.right, style: TextStyle(fontWeight: strong ? FontWeight.w800 : FontWeight.normal))),
+      ]));
     return Padding(padding: const EdgeInsets.all(12), child: Column(children: [
       Row(children: [
         const Expanded(child: Text('UNIVERSAL BILLING', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800))),
+        IconButton(tooltip: 'Refresh orders', onPressed: () => setState(() {}), icon: const Icon(Icons.refresh)),
         FilledButton.icon(onPressed: _manageTableAreas, icon: const Icon(Icons.add), label: const Text('Add Table / Area')),
         const SizedBox(width: 8),
         FilledButton.icon(onPressed: _addMenuItem, icon: const Icon(Icons.add_shopping_cart), label: const Text('Add Menu Item')),
@@ -862,82 +876,94 @@ class _DaybookPageState extends State<DaybookPage> {
         ]))),
         const SizedBox(width: 10),
         Expanded(child: Card(margin: EdgeInsets.zero, child: Padding(padding: const EdgeInsets.all(14), child: ListView(children: [
-          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final type in const ['Delivery', 'Pickup', 'Dine In'])
               ChoiceChip(label: Text(type), selected: _billingOrderType == type,
                 onSelected: (_) => setState(() { _billingOrderType = type; })),
+            if (_billingOrderType == 'Dine In') ...[
+              SizedBox(width: 135, child: DropdownButtonFormField<String>(
+                value: _tableAreas.any((a) => a['name'] == _selectedArea) ? _selectedArea : null,
+                decoration: const InputDecoration(labelText: 'Area', isDense: true, border: OutlineInputBorder()),
+                items: _tableAreas.map((a) => DropdownMenuItem(value: a['name'].toString(), child: Text(a['name'].toString()))).toList(),
+                onChanged: (v) => setState(() { _selectedArea = v ?? ''; _selectedTable = ''; }))),
+              SizedBox(width: 120, child: DropdownButtonFormField<String>(
+                value: tables.contains(_selectedTable) ? _selectedTable : null,
+                decoration: const InputDecoration(labelText: 'Table No.', isDense: true, border: OutlineInputBorder()),
+                items: tables.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+                onChanged: (v) => setState(() => _selectedTable = v ?? ''))),
+            ],
+            SizedBox(width: 180, child: TextField(decoration: const InputDecoration(labelText: 'Assign to', isDense: true, border: OutlineInputBorder()))),
+            SizedBox(width: 90, child: TextField(keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Persons', hintText: '1', isDense: true, border: OutlineInputBorder()))),
             Text('Next Bill: ${_shopDay?['nextNumber'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF8DDCCB))),
           ]),
           const SizedBox(height: 12),
           Wrap(spacing: 10, runSpacing: 10, children: [
-            input(_customerMobileController, 'Mobile', keyboard: TextInputType.phone),
-            input(_customerNameController, 'Customer Name', width: 210),
+            field(_customerMobileController, 'Mobile', keyboard: TextInputType.phone),
+            field(_customerNameController, 'Customer Name', width: 210),
             if (_billingOrderType == 'Delivery') ...[
-              input(_customerAddressController, 'Delivery Address', width: 260),
-              input(_customerLocalityController, 'Locality', width: 200),
+              field(_customerAddressController, 'Delivery Address', width: 250),
+              field(_customerLocalityController, 'Locality', width: 180),
             ],
           ]),
-          if (_billingOrderType == 'Dine In') ...[
-            const SizedBox(height: 12),
-            const Text('AREA & TABLE', style: TextStyle(fontWeight: FontWeight.w800)),
-            Wrap(spacing: 8, runSpacing: 8, children: _tableAreas.map((a) => ChoiceChip(
-              label: Text(a['name'].toString()), selected: _selectedArea == a['name'],
-              onSelected: (_) => setState(() { _selectedArea = a['name'].toString(); _selectedTable = ''; }),
-            )).toList()),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tables)
-              ChoiceChip(label: Text(t), selected: _selectedTable == t, onSelected: (_) => setState(() => _selectedTable = t))]),
-          ],
-          const Divider(height: 24),
+          const SizedBox(height: 12),
           Row(children: [
             Expanded(child: DropdownButtonFormField<String>(
               value: _menuItems.any((m) => m['name'] == _selectedMenuItem) ? _selectedMenuItem : null,
               decoration: const InputDecoration(labelText: 'Search / Select Item', border: OutlineInputBorder(), isDense: true),
-              items: _menuItems.map((m) => DropdownMenuItem<String>(value: m['name'].toString(),
-                child: Text('${m['name']}  •  ₹${(m['price'] as num).toStringAsFixed(2)}'))).toList(),
-              onChanged: (v) => setState(() => _selectedMenuItem = v ?? ''),
-            )),
+              items: _menuItems.where((m) => (m['orderTypes'] as List?)?.contains(_billingOrderType) ?? true).map((m) => DropdownMenuItem<String>(
+                value: m['name'].toString(), child: Text('${m['name']}  •  ₹${(m['price'] as num).toStringAsFixed(2)}'))).toList(),
+              onChanged: (v) => setState(() => _selectedMenuItem = v ?? ''))),
             const SizedBox(width: 8),
             FilledButton.icon(onPressed: _selectedMenuItem.isEmpty ? null : () => setState(() => _cart[_selectedMenuItem] = (_cart[_selectedMenuItem] ?? 0) + 1),
               icon: const Icon(Icons.add), label: const Text('Add Item')),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Container(color: const Color(0xFF9F2437), padding: const EdgeInsets.all(10), child: const Row(children: [
             Expanded(flex: 4, child: Text('ITEM', style: TextStyle(fontWeight: FontWeight.w800))),
+            Expanded(flex: 2, child: Text('SPECIAL NOTE', style: TextStyle(fontWeight: FontWeight.w800))),
             Expanded(child: Text('QTY', style: TextStyle(fontWeight: FontWeight.w800))),
             Expanded(child: Text('PRICE', style: TextStyle(fontWeight: FontWeight.w800))),
             Expanded(child: Text('AMOUNT', style: TextStyle(fontWeight: FontWeight.w800))),
           ])),
-          if (_cart.isEmpty) const Padding(padding: EdgeInsets.all(22), child: Center(child: Text('Add menu items to start billing.'))),
+          if (_cart.isEmpty) const SizedBox(height: 70, child: Center(child: Text('Add menu items to start billing.'))),
           for (final e in _cart.entries) Builder(builder: (context) {
             final item = _menuItems.firstWhere((m) => m['name'] == e.key);
             final price = (item['price'] as num).toDouble();
-            return Padding(padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8), child: Row(children: [
-              Expanded(flex: 4, child: Text(e.key)),
-              Expanded(child: Row(children: [
-                IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() { if (e.value <= 1) { _cart.remove(e.key); } else { _cart[e.key] = e.value - 1; } }), icon: const Icon(Icons.remove_circle_outline)),
-                Text('${e.value}'),
-                IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _cart[e.key] = e.value + 1), icon: const Icon(Icons.add_circle_outline)),
-              ])),
-              Expanded(child: Text('₹${price.toStringAsFixed(2)}')),
-              Expanded(child: Text('₹${(price * e.value).toStringAsFixed(2)}')),
-            ]));
+            final rate = (item['tax'] as num?)?.toDouble() ?? 0;
+            return Container(padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor))),
+              child: Row(children: [
+                Expanded(flex: 4, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(e.key, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  if (rate > 0) Text('Tax: ${rate.toStringAsFixed(2)}%', style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                ])),
+                const Expanded(flex: 2, child: Text('—')),
+                Expanded(child: Row(children: [
+                  IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() { if (e.value <= 1) { _cart.remove(e.key); } else { _cart[e.key] = e.value - 1; } }), icon: const Icon(Icons.remove_circle_outline)),
+                  Text('${e.value}'),
+                  IconButton(visualDensity: VisualDensity.compact, onPressed: () => setState(() => _cart[e.key] = e.value + 1), icon: const Icon(Icons.add_circle_outline)),
+                ])),
+                Expanded(child: Text('₹${price.toStringAsFixed(2)}')),
+                Expanded(child: Text('₹${(price * e.value).toStringAsFixed(2)}')),
+              ]));
           }),
-          const Divider(),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [const Text('Subtotal  '), Text('₹${subtotal.toStringAsFixed(2)}')]),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          totalLine('Total Qty.', _cart.values.fold<int>(0, (a, b) => a + b).toDouble()),
+          totalLine('Sub Total', subtotal),
+          if (taxTotal > 0) totalLine('Applied Taxes', taxTotal),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            charge(_discountController, 'Discount'),
             if (_billingOrderType == 'Delivery') charge(_deliveryChargeController, 'Delivery Charge'),
             charge(_containerChargeController, 'Container Charge'),
-            charge(_tipController, 'Tip'),
+            charge(_discountController, 'Discount'),
           ]),
-          const SizedBox(height: 10),
-          TextField(controller: _orderNoteController, decoration: const InputDecoration(labelText: 'Order Notes / Special Note', border: OutlineInputBorder(), isDense: true)),
-          const SizedBox(height: 12),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('GRAND TOTAL', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            Text('₹${grand.toStringAsFixed(2)}', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: Color(0xFF55C878))),
+          const SizedBox(height: 8),
+          TextField(controller: _orderNoteController, decoration: const InputDecoration(labelText: 'Order Notes', border: OutlineInputBorder(), isDense: true)),
+          const SizedBox(height: 8),
+          totalLine('Tip', tip),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            const Text('Grand Total (₹)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            const SizedBox(width: 18),
+            Text('₹${grand.toStringAsFixed(2)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Color(0xFF55C878))),
           ]),
           const SizedBox(height: 10),
           SizedBox(width: double.infinity, child: FilledButton.icon(
